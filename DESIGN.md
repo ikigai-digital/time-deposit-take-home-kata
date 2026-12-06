@@ -1,14 +1,16 @@
 # Time Deposit Kata — Design Document
 
-**Version:** 0.9 · **Date:** 2026-12-06 · **Status:** Proposed design / working document  
+**Version:** 1.0 · **Date:** 2026-12-06 · **Status:** Original implementation plan, updated to reflect the delivered design  
 **Scope:** XA Bank time deposit interest application and persistence  
 **Source:** [Ikigai Digital — Time Deposit Take-Home Kata](https://github.com/ikigai-digital/time-deposit-take-home-kata)
 
 This revision supersedes the earlier design. It incorporates automatic catch-up, month-end interest periods, historical withdrawal-aware balances, asynchronous processing, lazy batch claiming, a separate claims table, an indexed evaluation watermark, bounded platform-thread workers and optimistic locking at deposit level. This replaces the pre-generated deposit-period task model. Version 0.5 adds decision-to-test traceability, explicit interface contracts, per-table indexes and query drafts, and a test-first implementation plan; it removes speculative missing-history handling from the implementation scope. Version 0.6 expands section 11 with explicit transaction boundaries, worked recovery scenarios and retry semantics. Version 0.7 adds class diagrams aligned with the proposed contracts. Version 0.8 selects Kotlin/JVM on JDK 17 and translates the application port contracts to Kotlin. Version 0.9 simplifies the architecture to three repository interfaces, concrete application services and policies, and explicitly assigns financial processing to TimeDepositService and operational orchestration to InterestPaymentWorker.
 
+Version 1.0 preserves the implementation plan supplied to Codex before production implementation, including its decision register, contracts, diagrams, worked examples and test catalogue. Targeted corrections record the decisions confirmed during implementation: Spring JDBC, simplified packages, explicit recovery, lease renewal, operational instrumentation and continuous batch processing. The original plan and test-first checklist remain identifiable in the Git history.
+
 > **Non-negotiable constraint:** `TimeDepositCalculator.updateBalance` remains completely unchanged. All new policies, orchestration, historical balance resolution, persistence and concurrency mechanisms live outside the original calculator. This document describes the intended product behaviour, not a claim that the original kata already requires every proposed policy.
 >
-> **Submission note:** This is a working design document for implementation and discussion. The upstream README requires assumptions to appear only in `ASSUMPTIONS.md`. Before submitting, consolidate the business assumptions there rather than duplicating them in a committed design document. Keep this working copy outside the submission if necessary.
+> **Submission note:** [ASSUMPTIONS.md](ASSUMPTIONS.md) is the authoritative record of business assumptions and their justification. The corresponding decision IDs and worked examples are retained here to explain the technical implementation and its original test specification, not to establish a separate set of assumptions. See [SOLUTION.md](SOLUTION.md) for execution instructions and [AI_USAGE.md](AI_USAGE.md) for the development methodology.
 
 ## Table of contents
 
@@ -26,7 +28,7 @@ This revision supersedes the earlier design. It incorporates automatic catch-up,
 - [11. Retry, recovery and operational visibility](#11-retry-recovery-and-operational-visibility)
 - [12. Configuration](#12-configuration)
 - [13. Testing strategy](#13-testing-strategy)
-- [14. Trade-offs and open issues](#14-trade-offs-and-open-issues)
+- [14. Trade-offs and remaining limitations](#14-trade-offs-and-remaining-limitations)
 - [15. Implementation and submission checklist](#15-implementation-and-submission-checklist)
 
 ## 1. Requirements and constraints
@@ -48,7 +50,7 @@ The design must support future complexity. SOLID and clean-code practices apply;
 | `premium` | 5% | Age > 45 | 50.00 |
 | Unknown | — | Never | 0.00 |
 
-The calculator accepts a list of deposits and an as-of date, mutates each balance, and applies one monthly interest amount per eligible invocation. The amount is the input balance multiplied by the annual rate and divided by 12, rounded to two decimal places using the original half-up semantics. A positive interest amount updates `lastInterestAppliedDate`. The original algorithm does not use this field as an eligibility condition and does not recover missed months itself.
+The calculator accepts a list of deposits and an as-of date, mutates each balance, and applies one monthly interest amount per eligible invocation. The amount is the input balance multiplied by the annual rate and divided by 12, rounded to two decimal places using the original half-up semantics. A positive unrounded interest amount updates `lastInterestAppliedDate`, even when the rounded credit is zero. The original algorithm does not use this field as an eligibility condition and does not recover missed months itself.
 
 The Java reference uses `new BigDecimal(interest).setScale(2, RoundingMode.HALF_UP)` for interest rounding; retain its actual numeric behaviour, not a supposedly equivalent rewritten expression.
 
@@ -62,7 +64,7 @@ The Java reference uses `new BigDecimal(interest).setScale(2, RoundingMode.HALF_
 
 ### 1.3 Scope and compatibility
 
-The monthly schedule, historical input selection, catch-up, idempotency, async response and additional persistence are **our business and architectural decisions**, not explicit upstream requirements. They change the observable API behaviour even though the calculator itself stays immutable. In particular, preserving the original calculation for identical inputs does not prove that the new API is behaviourally identical to a simple one-call wrapper.
+The supplied calculator defines the financial calculation for one monthly evaluation. The surrounding application is responsible for selecting the correct inputs and financial periods, preventing duplicate credits, coordinating concurrent execution and recovering interrupted work. The monthly schedule, historical input selection, catch-up and idempotency implement the policies recorded in `ASSUMPTIONS.md`; asynchronous execution and additional persistence support their reliable execution. These are explicit interpretations of behaviour left unspecified by the upstream brief. The original calculation remains unchanged for identical inputs.
 
 No new public withdrawal, top-up, job status or scheduling endpoint is introduced. Authentication, external messaging, interest reconciliation and multiple currencies are outside the current exercise unless subsequently required.
 
@@ -88,12 +90,12 @@ No new public withdrawal, top-up, job status or scheduling endpoint is introduce
 | A03 | Financial locking | Optimistic version on deposit; all financial writers participate | 10.1, 10.3 |
 | A04 | Worker coordination | Short PostgreSQL SKIP LOCKED transactions; separate claims, leases and fencing | 8.3, 10.2, 10.4 |
 | A05 | Transactions | One deposit-period settlement; credit, watermark and claim deletion atomic | 9.3, 10.4 |
-| A06 | Recovery | Individual rollback, bounded retries, durable failure state and lease recovery | 11 |
+| A06 | Recovery | Individual rollback, bounded retries, durable failure state, lease recovery and explicit reopening of failed jobs | 11 |
 | A07 | Configurability | Operational settings in YAML; financial rules in domain | 12 |
 | A08 | Work discovery | Lazy query by evaluation watermark; no eager per-deposit tasks | 8.1, 8.4, 9.1 |
-| A09 | Execution stack | Kotlin/JVM (JDK 17), Spring MVC, blocking JDBC/JPA, bounded dedicated platform-thread pool; no WebFlux/Reactor | 6.2 |
+| A09 | Execution stack | Kotlin/JVM (JDK 17), Spring MVC, blocking Spring JDBC, bounded dedicated platform-thread pool; no WebFlux/Reactor | 6.2 |
 | A10 | Indexing | Index actual discovery, withdrawal, job and claim query predicates; measure plans | 8.1–8.4 |
-| A11 | API contract | Two business endpoints; GET committed balances; async acceptance after durable commit; 202 proposed | 7 |
+| A11 | API contract | Two business endpoints; GET committed balances; async acceptance after durable commit; HTTP 202 | 7 |
 | A12 | Calculator boundary | No source, signature or algorithm changes; tests use literal expected amounts | 1.2, 13.2 |
 | A13 | Component boundaries | Three repository interfaces; concrete services and policies; financial operations in TimeDepositService, job lifecycle in InterestPaymentJobService, orchestration in InterestPaymentWorker | 6.3–6.4, 8 |
 
@@ -103,7 +105,7 @@ The table is the decision register. Sections 3–5 explain the business decision
 
 ### 3.1 Waiting period is not payment frequency
 
-Interpret the original 30-day and 45-day thresholds as initial waiting periods. They are checked against the **financial reference date** for each monthly calculation, not the physical execution date. The higher premium rate may explain a longer waiting period, and the student rate may be a time-limited promotion; these are plausible commercial explanations, not documented facts.
+Interpret the original 30-day and 45-day thresholds as initial waiting periods. They are checked against the **financial reference date** for each monthly calculation, not the physical execution date. The application does not reinterpret or modify these eligibility rules.
 
 A deposit receives a full monthly amount when eligible at the applicable close. Do not prorate interest or restart the waiting period after a withdrawal. The student plan stops earning after day 365, even during catch-up. Do not use the deposit's age today to decide eligibility for an earlier month.
 
@@ -124,10 +126,10 @@ Month-end balance means the balance after all financial movements effective on t
 
 ### 3.4 Date parameter and closed-period cutoff
 
-The exact semantics for requests on non-month-end dates were not fully agreed. The recommended resolution below makes the default-to-today requirement useful on any day without paying an unfinished month. It supersedes the earlier proposal to reject or no-op every non-month-end request.
+The selected closed-period policy makes the default-to-today requirement useful on any day without paying an unfinished month. It supersedes the earlier proposal to reject or no-op every non-month-end request.
 
 1. Resolve the requested date once, using an injected clock and the business timezone; use today if omitted.
-2. Reject a requested date after today (proposed `400 Bad Request`).
+2. Reject a requested date after today (`400 Bad Request`).
 3. Determine the latest month-end on or before that date which has actually closed. With date-only financial movements, a simple conservative convention is that the current day has not yet closed.
 4. Persist the resolved cutoff in the job. Do not change it during retries, even if execution crosses into another month.
 5. Process all eligible unpaid periods up to that cutoff, inclusive.
@@ -141,7 +143,7 @@ The exact semantics for requests on non-month-end dates were not fully agreed. T
 | Omitted | 3 March 2026 | February 2026 |
 | 30 April 2026 | 15 April 2026 | Rejected: future date |
 
-The parameter still defaults to today; we explicitly derive a completed-period cutoff from it. This is an additional API policy and should be confirmed before implementation. An alternative is to require an explicit closed month-end date, but then most requests with an omitted date would do no work.
+The parameter still defaults to today; we explicitly derive a completed-period cutoff from it. An alternative is to require an explicit closed month-end date, but then most requests with an omitted date would do no work.
 
 ## 4. Historical balances and withdrawals
 
@@ -206,7 +208,7 @@ Example with 12,000 booked after January, an eligible Basic plan and no withdraw
 
 Start from the earliest unresolved month-end on or after opening. Seed or migrate `last_interest_evaluated_period` only from a known contiguous resolved history. If a migrated last paid date is used as the baseline, the data contract must guarantee that every preceding period was resolved; otherwise reconciliation is required.
 
-Evaluate the original calculator for each period, including initially ineligible periods and student expiry. A zero-interest outcome advances the evaluation watermark, but not `lastInterestAppliedDate`. The latter remains reserved for positive interest, consistent with the original calculator.
+Evaluate the original calculator for each period, including initially ineligible periods and student expiry. A zero-credit outcome advances the evaluation watermark, but not the persisted `lastInterestAppliedDate`. The application reserves the persisted date for actual monetary credits, independently of the original calculator's mutation of its detached input for positive unrounded interest (CAL-11).
 
 ### 5.2 Monthly idempotency through a contiguous watermark
 
@@ -228,7 +230,7 @@ This replaces the earlier rule that simply rejected every older request with a g
 
 ## 6. System architecture
 
-Use pragmatic hexagonal architecture: keep financial logic independent of REST, SQL and scheduling, but introduce interfaces only where they define meaningful persistence boundaries. The selected stack remains Kotlin/JVM (JDK 17), Spring MVC, blocking JDBC/JPA, PostgreSQL and a bounded dedicated platform-thread pool.
+Use pragmatic hexagonal architecture: keep financial logic independent of REST, SQL and scheduling, but introduce interfaces only where they define meaningful persistence boundaries. The selected stack remains Kotlin/JVM (JDK 17), Spring MVC, blocking Spring JDBC, PostgreSQL and a bounded dedicated platform-thread pool.
 
 ```mermaid
 flowchart TD
@@ -266,17 +268,16 @@ flowchart TD
 
 ### 6.1 Why asynchronous and lazy?
 
-A monthly job may cover millions of accounts (a design assumption, not an assignment SLA). The HTTP request inserts one job, never scans all deposits or creates millions of tasks. Workers discover candidates directly from the indexed deposit table as capacity becomes available. The separate claims table contains only reservations and unresolved retry/failure state, not a pre-generated task ledger. A relational database is sufficient initially; no broker is required.
+A monthly job may cover millions of accounts (a design assumption, not an assignment SLA). The HTTP request inserts or reuses one job and captures the maximum deposit ID through the primary key; it does not enumerate deposits or create millions of tasks. Workers discover candidates directly from the indexed deposit table as capacity becomes available. The separate claims table contains only reservations and unresolved retry/failure state, not a pre-generated task ledger. A relational database is sufficient initially; no broker is required. A synchronous implementation could be simpler for a small dataset, but would couple request duration to workload and require a separate strategy for interrupted processing. Durable asynchronous jobs were selected to decouple acceptance from settlement and make recovery explicit.
 
 ### 6.2 Why Spring MVC rather than WebFlux?
+Use ordinary Kotlin functions and blocking Spring MVC/JDBC transactions; neither coroutines nor reactive programming are required. The Kotlin Spring compiler plugin supports Spring proxies. The final persistence implementation uses `NamedParameterJdbcTemplate` and explicit row mapping directly into application/domain models, without JPA entities or Spring Data repository interfaces. The initial JPA implementation was replaced because the workload relies on explicit PostgreSQL SQL rather than ORM lifecycle management. The three repository contracts and transaction boundaries were preserved.
 
-Use ordinary Kotlin functions and blocking Spring MVC/JDBC transactions; neither coroutines nor reactive programming are required. If Spring proxies are used, enable the Kotlin Spring compiler plugin; if JPA is selected, configure Kotlin-compatible entity construction and proxying. Keep persistence entities separate from immutable domain data classes.
+The REST endpoint performs a short blocking database transaction. Worker I/O is blocking Spring JDBC and the arithmetic is cheap. A fixed-size executor processes many batches over time: there is no thread per deposit. Java 17 does not provide production virtual threads. WebFlux with blocking JDBC would still need offloading; a fully reactive alternative would require R2DBC and reactive transactions. Neither is justified by the current workload. Use a dedicated bounded executor, not the HTTP pool or an unbounded queue. Limit concurrent DB transactions to available connection-pool capacity, reserving capacity for API traffic and other writers. Do not claim a batch until a worker has capacity to process it. Benchmark before tuning.
 
-The REST endpoint performs a short blocking database transaction. Worker I/O is blocking JDBC/JPA and the arithmetic is cheap. A fixed-size executor processes many batches over time: there is no thread per deposit. Java 17 does not provide production virtual threads. WebFlux with blocking JDBC would still need offloading; a fully reactive alternative would require R2DBC and reactive transactions. Neither is justified by the current workload. Use a dedicated bounded executor, not the HTTP pool or an unbounded queue. Limit concurrent DB transactions to available connection-pool capacity, reserving capacity for API traffic and other writers. Do not claim a batch until a worker has capacity to process it. Benchmark before tuning.
+### 6.3 Kotlin contracts and responsibilities
 
-### 6.3 Proposed Kotlin contracts and responsibilities
-
-Use three repository interfaces and concrete application services and policies. Do not introduce inbound use-case interfaces, separate read/write/snapshot ports, or interfaces for pure policies without a concrete need. The original calculator and its input types remain untouched. Contracts below are design-level Kotlin signatures, not compiled implementation code. Use immutable snapshots and commands, nullable types, `LocalDate`, `UUID` and `BigDecimal` as appropriate.
+Use three repository interfaces and concrete application services and policies. Do not introduce inbound use-case interfaces, separate read/write/snapshot ports, or interfaces for pure policies without a concrete need. The original calculator and its input types remain untouched. Contracts below are design-level Kotlin signatures, updated to reflect the implemented repository boundaries. They are illustrative rather than standalone compilable code. Use immutable snapshots and commands, nullable types, `LocalDate`, `UUID` and `BigDecimal` as appropriate.
 
 #### Repository ownership
 
@@ -285,7 +286,6 @@ Use three repository interfaces and concrete application services and policies. 
 | `TimeDepositRepository` | `time_deposits`, `withdrawals` (future movement writers only for withdrawals) | `time_deposits`, `withdrawals` | Financial state, retrieval, coherent snapshots, optimistic settlement. |
 | `InterestJobRepository` | `interest_payment_jobs` | `interest_payment_jobs`, `time_deposits`, `interest_payment_claims` as needed for completion/scope checks | Job submission, activation and finalisation. |
 | `DepositClaimRepository` | `interest_payment_claims` | `interest_payment_claims`, `time_deposits`, `interest_payment_jobs` | Lazy discovery, short discovery row locks, leases, fencing, retry and release. Never changes financial state. |
-
 There is no standalone WithdrawalRepository: withdrawals belong to the deposit aggregate and are read in its context. Cross-table reads do not imply shared write ownership. The claim repository may lock deposit rows briefly during discovery without changing their balance or version. See section 8 for table definitions, indexes and SQL.
 
 ```kotlin
@@ -298,16 +298,19 @@ interface TimeDepositRepository {
 interface InterestJobRepository {
     fun insertOrGet(request: JobRequest): JobReceipt
     fun activateOrGetActive(): InterestJob?
+    fun requestRecovery(jobId: UUID): Boolean
     fun tryFinalize(jobId: UUID)
 }
 
 interface DepositClaimRepository {
     fun claimBatch(jobId: UUID, limit: Int, workerId: String): List<DepositClaim>
     fun renew(claim: ClaimIdentity): Boolean
+    fun renewActive(tokens: Set<UUID>): Set<UUID>
     fun lockAndValidate(claim: ClaimIdentity): Boolean
     fun release(claim: ClaimIdentity): Boolean
-    fun scheduleRetry(claim: ClaimIdentity, retry: RetryDetails)
-    fun markFailed(claim: ClaimIdentity, reason: String)
+    fun scheduleRetry(claim: ClaimIdentity, retry: RetryDetails): Boolean
+    fun markFailed(claim: ClaimIdentity, reason: String): Boolean
+    fun resetFailedClaims(jobId: UUID): Int
 }
 ```
 
@@ -317,11 +320,11 @@ interface DepositClaimRepository {
 
 The following signatures are illustrative members of concrete classes (method bodies omitted for readability, not intended as compilable Kotlin).
 
-| Class | Proposed methods |
+| Class | Key methods |
 | --- | --- |
-| `TimeDepositService` | `findAll(): List<TimeDepositView>`; `processInterestBatch(claims: List<DepositClaim>, cutoff: LocalDate): List<ProcessingResult>` |
-| `InterestPaymentJobService` | `submit(requestedDate: LocalDate?): JobReceipt`; `activateOrGetActive(): InterestJob?`; `tryFinalize(jobId: UUID)` |
-| `InterestPaymentWorker` | `tick()` — scheduled polling and bounded batch execution, including retry handling |
+| `TimeDepositService` | `findAll(): List<TimeDepositView>`; `processInterestBatch(batch: List<DepositClaim>, cutoff: LocalDate, ownsClaim: (ClaimIdentity) -> Boolean = { true }): List<ProcessingResult>` |
+| `InterestPaymentJobService` | `submit(requestedDate: LocalDate?): JobReceipt`; `activateOrGetActive(): InterestJob?`; `requestRecovery(jobId: UUID): Boolean`; `tryFinalize(jobId: UUID)` |
+| `InterestPaymentWorker` | `tick()` — one bounded batch for deterministic tests; scheduled execution immediately drains available work (section 9) |
 | `InterestPeriodPolicy` | `closedCutoff(requested: LocalDate, today: LocalDate): LocalDate?`; `nextPeriod(deposit: DepositSnapshot, cutoff: LocalDate): LocalDate?` |
 | `HistoricalBalanceResolver` | `resolve(deposit: DepositSnapshot, referenceDate: LocalDate): BigDecimal` |
 | `CalculatorAdapter` | `calculate(batch: List<PreparedDeposit>, referenceDate: LocalDate): List<CalculatedInterest>` |
@@ -335,14 +338,14 @@ The following signatures are illustrative members of concrete classes (method bo
 | `CalculatedInterest` | Deposit identity and delta extracted from original calculator output; no alternative formula. |
 | `SettlementCommand` | Claim identity, expected version and watermark, reference date, interest delta. |
 | `SettlementOutcome`, `ProcessingResult` | Per-claim outcome: settled (including zero credit), stale version, stale claim, already resolved or technical failure. Carry enough information for the worker to schedule only valid retries. |
-| `RetryDetails` | Attempt count, next attempt timestamp and sanitised reason. |
+| `RetryDetails` | Attempt count, retry delay and sanitised reason. PostgreSQL computes the next attempt timestamp from its own clock. |
 | `TimeDepositView` | Required retrieval fields plus withdrawals; no operational internals required. |
 
 **Transaction ownership:** TimeDepositService loads coherent snapshots, calculates outside a write transaction and uses one transaction per deposit-period for claim validation, conditional financial update and claim release. It may use `TransactionTemplate` to avoid Spring self-invocation issues without adding another service. InterestPaymentJobService owns the submission and lifecycle transaction boundaries. The worker claims and reschedules in short independent transactions; it does not wrap the entire batch in `@Transactional`. A failed settlement is rolled back before returning a retryable result. Claim acquisition and finalisation must coordinate as specified in sections 8–11. Inject `java.time.Clock` and operational properties rather than inventing additional interfaces.
 
 ### 6.4 Class diagrams
 
-The architecture has three persistence interfaces, three concrete PostgreSQL implementations, two application services, a worker, a controller and three concrete calculation/policy collaborators. The existing calculator is not part of the new implementation. Concrete names are provisional.
+The architecture has three persistence interfaces, three concrete PostgreSQL implementations, two application services, a worker, a controller and three concrete calculation/policy collaborators. The existing calculator is not part of the new implementation.
 
 ```mermaid
 classDiagram
@@ -385,13 +388,14 @@ classDiagram
     CalculatorAdapter --> TimeDepositCalculator : unchanged
     PostgresTimeDepositRepository ..|> TimeDepositRepository
     PostgresInterestJobRepository ..|> InterestJobRepository
+    PostgresInterestJobRepository --> DepositClaimRepository : recovery reset
     PostgresDepositClaimRepository ..|> DepositClaimRepository
     note for PostgresTimeDepositRepository "time_deposits, withdrawals"
     note for PostgresInterestJobRepository "interest_payment_jobs"
     note for PostgresDepositClaimRepository "interest_payment_claims"
 ```
 
-The financial and operational records are shown separately to keep the architecture diagram readable. Associations by ID are logical references, not requirements for JPA-managed object graphs. The adapter maps to detached legacy types without modifying them.
+The financial and operational records are shown separately to keep the architecture diagram readable. Associations by ID are logical references, mapped explicitly through JDBC. The adapter maps to detached legacy types without modifying them.
 
 ```mermaid
 classDiagram
@@ -436,9 +440,11 @@ classDiagram
 
 The worker delegates financial processing; it neither calculates interest nor writes directly to `time_deposits`. The financial service uses the claim repository only where necessary to enforce the atomic settlement invariant. Avoid adding service wrappers around repositories solely for symmetry.
 
+The delivered package layout uses `controller`, `service`, `worker`, `domain`, `repository`, `repository.postgres`, `configuration` and `observability` directly under `org.ikigaidigital`. SQL and row mapping reside in the three PostgreSQL implementations. The original kata classes remain in their original package. This reduces navigation and infrastructure indirection while preserving the original dependency boundaries.
+
 ## 7. API contract
 
-Exactly two business endpoints. Paths and response schemas below are proposed, not mandated by the assignment.
+Exactly two business endpoints. The paths and response schemas below are those selected for the implementation.
 
 ### 7.1 Retrieve deposits
 
@@ -471,22 +477,22 @@ POST /time-deposits/update-balances?date=2026-04-30
 
 The request resolves the financial cutoff, creates or reuses a durable job, commits and responds without waiting for calculation or financial settlement. A failure to durably enqueue must not produce a success response.
 
-Recommended HTTP status is `202 Accepted`, since the actual balance update has not completed. The earlier discussion also proposed `200 OK`; that is possible if the contract explicitly defines success as job submission, but it must never imply that the interest is already credited. The final status choice remains to be confirmed.
+The endpoint returns `202 Accepted` after durable submission or reuse of the job. This acknowledges acceptance, not completion of interest settlement.
 
 ```json
 {
   "operationId": "8c2f4d91-3f74-46d4-92e1-1623922ee2be",
   "requestedReferenceDate": "2026-04-30",
   "effectiveCutoffDate": "2026-04-30",
-  "status": "ACCEPTED"
+  "status": "PENDING"
 }
 ```
 
-This example assumes the request occurs after the April close. For a repeated cutoff, return the existing job identifier and its known status rather than creating duplicate work. A job that has retryable failed claims can be resumed under an explicit recovery policy. An invalid/future date can return `400`; a persistence failure returns a suitable server error. Per-deposit conflicts and failures happen after acceptance and are not represented as a global HTTP `409`.
+This example assumes the request occurs after the April close. For a repeated cutoff, return the existing job identifier and its known status rather than creating duplicate work. A job with terminal failed claims can be reopened through the internal recovery service (section 11.7). An invalid/future date returns `400`; a persistence failure returns a suitable server error. Per-deposit conflicts and failures happen after acceptance and are not represented as a global HTTP `409`.
 
 ### 7.3 Observability under the two-endpoint constraint
 
-A real asynchronous API should normally offer an operation status resource, but a third business endpoint would violate the kata constraint. Do not add it here. Repeated submissions for the same cutoff may expose the existing job state in the response; internal structured logs, metrics and job/claim records provide operational visibility. The retrieval endpoint shows committed deposit balances only. Document this limited client-facing tracking contract in Swagger and explain it during review.
+A real asynchronous API should normally offer an operation status resource, but a third business endpoint would violate the kata constraint. Do not add it here. Repeated submissions for the same cutoff may expose the existing job state in the response; internal structured logs, metrics and job/claim records provide operational visibility. The retrieval endpoint shows committed deposit balances only. This limited client-facing tracking contract is documented in Swagger. The optional operational metrics endpoint (`/actuator/prometheus`) is not a business operation. Prometheus, Grafana and PostgreSQL Exporter are not required to run the application.
 
 ## 8. Persistence model
 
@@ -496,7 +502,7 @@ A real asynchronous API should normally offer an operation status resource, but 
 
 | Table | Columns |
 | --- | --- |
-| `time_deposits` | `id` integer PK; `plan_type` required string; `opened_date` required date; `last_interest_applied_date` nullable date; `balance` required decimal; `version` required integer; **`last_interest_evaluated_period` nullable DATE** |
+| `time_deposits` | `id` integer PK; `plan_type` required string; `opened_date` required date; `last_interest_applied_date` nullable date; `balance` required decimal; `version` required bigint; **`last_interest_evaluated_period` nullable DATE** |
 | `withdrawals` | `id` integer PK; `time_deposit_id` required FK; `amount` required decimal; `date` required date |
 
 The version and evaluation watermark are extensions. The watermark represents a calendar month-end, including zero-interest results; never use the last positive payment date to discover unresolved work. Use decimal storage and retain the original calculator's numeric semantics. Neither operational field needs to appear in the required retrieval response.
@@ -511,12 +517,12 @@ The version and evaluation watermark are extensions. The watermark represents a 
 | --- | --- |
 | `id` | UUID primary key |
 | `requested_reference_date` | Resolved supplied date (or today) |
-| `cutoff_date` | Immutable effective closed month-end |
+| `cutoff_date` | Immutable effective closed month-end; nullable for an empty cutoff |
 | `status` | PENDING, PROCESSING, COMPLETED, COMPLETED_WITH_FAILURES, FAILED |
 | `created_at`, `completed_at` | Operational timestamps |
 | `scope_max_deposit_id` | Optional stable high-water ID captured at acceptance |
 
-Use a unique constraint on `cutoff_date` for the single global scope. A high-water ID assumes monotonically allocated IDs and no late insertion of lower IDs; otherwise define stable membership explicitly. The kata has no account creation endpoint. For simplicity, process one active global job at a time (multiple workers may cooperate on it); later jobs queue durably. A short job-row claim or durable coordinator lease must enforce that rule across instances. Older cutoffs can complete as no-ops if a newer job has already resolved their periods. Never hold a job-row lock throughout execution.
+Use a unique index on `cutoff_date` with `NULLS NOT DISTINCT` for the single global scope, including the empty-cutoff case. A high-water ID assumes monotonically allocated IDs and no late insertion of lower IDs; otherwise define stable membership explicitly. The kata has no account creation endpoint. For simplicity, process one active global job at a time (multiple workers may cooperate on it); later jobs queue durably. A short transaction-level PostgreSQL advisory lock coordinates activation, recovery and finalisation; the partial unique index enforces the rule across instances. Older cutoffs can complete as no-ops if a newer job has already resolved their periods. Never hold a job-row lock throughout execution.
 
 **Indexes:** PK, unique cutoff, partial pending-job index ordered by creation time and ID, and a partial unique active-job index enforcing one PROCESSING row across instances. See section 8.4 for DDL and activation SQL.
 
@@ -532,7 +538,7 @@ Use a unique constraint on `cutoff_date` for the single global scope. A high-wat
 | `status` | CLAIMED, RETRY_PENDING, FAILED |
 | `claim_token` | Unique fencing token, rotated on every acquisition |
 | `claimed_by`, `lease_until` | Worker identity and lease expiry |
-| `attempts`, `next_attempt_at` | Durable retry metadata for this period |
+| `attempts`, `previous_attempts`, `next_attempt_at` | Durable retry metadata for this period, including accumulated attempts across explicit recovery |
 | `last_error` | Sanitised diagnostic information |
 
 Create claims lazily when work is selected. On successful settlement (including no-interest), delete the claim in the same transaction that advances the watermark. Subsequent discovery may reserve that deposit for its next period. Keep retry and failed claims until recovered, never silently delete a failure to bypass the retry limit. No pre-populated `interest_payment_tasks` table is needed. Claims do not replace the version or evaluation watermark. A separate table avoids mixing operational reservations with financial data and avoids bumping aggregate versions just to claim work.
@@ -555,7 +561,7 @@ CREATE INDEX idx_claims_expiry
     WHERE status = 'CLAIMED';
 CREATE INDEX idx_claims_job
     ON interest_payment_claims (job_id, status);
-CREATE UNIQUE INDEX uq_jobs_cutoff ON interest_payment_jobs (cutoff_date);
+CREATE UNIQUE INDEX uq_jobs_cutoff ON interest_payment_jobs (cutoff_date) NULLS NOT DISTINCT;
 CREATE INDEX idx_jobs_pending ON interest_payment_jobs (created_at, id)
     WHERE status = 'PENDING';
 CREATE UNIQUE INDEX uq_jobs_single_active ON interest_payment_jobs ((1))
@@ -577,7 +583,7 @@ VALUES (:id, :requested, :cutoff, 'PENDING', CURRENT_TIMESTAMP, :max_id)
 ON CONFLICT (cutoff_date) DO NOTHING
 RETURNING id, status;
 -- If no row returned, issue a separate statement at READ COMMITTED:
-SELECT id, status FROM interest_payment_jobs WHERE cutoff_date = :cutoff;
+SELECT id, status FROM interest_payment_jobs WHERE cutoff_date IS NOT DISTINCT FROM :cutoff;
 ```
 
 **Job activation:** first obtain a short database coordinator lock (e.g. a fixed PostgreSQL transaction advisory lock, shared by activation/finalisation). Return the existing active job if present; otherwise claim the oldest pending job. The partial unique index is a database-enforced safety net; on a uniqueness race, roll back and reload in a fresh transaction. No locks remain held during calculation.
@@ -614,7 +620,7 @@ ORDER BY lease_until, time_deposit_id
 LIMIT :limit FOR UPDATE SKIP LOCKED;
 ```
 
-Rotate token and lease within that transaction; do not claim more than remaining batch capacity. Explicit recovery must adopt failed claims from an earlier job before processing their deposit; ordinary discovery must not bypass them.
+Rotate token and lease within that transaction; do not claim more than remaining batch capacity. Explicit recovery reopens the owning job and resets its failed claims (section 11.7); ordinary discovery must not bypass them.
 
 **Historical inputs:** read snapshots and movements in one consistent read transaction (e.g. PostgreSQL REPEATABLE READ). Avoid N+1 queries; bind the deposit IDs and earliest relevant reference date for the batch, then group and filter in memory by each deposit's reference date.
 
@@ -667,11 +673,17 @@ for date, group in groupByReferenceDate(claimBatch(job, batchSize)):
         settleIndividually(result.claim, result.delta, result.expectedVersion)
 ```
 
-A's February, B's March and C's April can be processed independently. A's March must wait until A's February commits. Do not pass managed persistence entities to the calculator: its mutation could accidentally persist the reconstructed historical balance.
+A's February, B's March and C's April can be processed independently. A's March must wait until A's February commits. Keep calculator inputs detached from booked financial state: its mutation must never persist the reconstructed historical balance.
 
 ### 9.3 Calculation batches are not transaction batches
 
 If two out of 100 calculated deposits conflict, commit the 98 valid results and retry only the two conflicting ones. The original method supports subsets without modification; regression-test whole-list versus partitioned invocations. Batch size limits work and memory per worker, not the number of financial writes in a single transaction.
+
+### 9.4 Continuous batch processing
+
+The initial scheduler used a fixed delay after every batch, even when more work was immediately available. Runtime measurements showed full batches but underutilised workers. The final worker schedules the next poll immediately after a successfully processed batch; the configured polling interval is applied only when no claimable work is available or a polling failure occurs. The single-batch `tick()` remains available for deterministic tests. Bounded concurrency, lease renewal and settlement transaction boundaries are unchanged.
+
+Local Grafana observations indicated a reduction in job duration from approximately 180 seconds to 75 seconds and sustained processing throughput increasing from roughly 500–650 to 1,200–1,500 evaluated periods per second. These are preliminary measurements on comparable, but not proven identical, local workloads (approximately 101,000 and 102,000 evaluated periods). They are not a production SLA or evidence of linear scalability. Further SQL consolidation and changes to transaction granularity were deferred because the potential improvement did not justify the financial consistency regression risk for this assignment.
 
 ## 10. Concurrency and transaction boundaries
 
@@ -707,7 +719,7 @@ For each selected row, insert the claim with its next period, token and expiry i
 
 ### 10.3 Aggregate version invariant
 
-Every operation changing the balance, plan, effective dates or movement history used by the calculator must increment the aggregate version. Future withdrawals must insert their movement, update balance and increment version atomically; inserting a child row alone does not necessarily increment JPA `@Version`. Direct SQL writers must follow the same rule. A coherent read snapshot plus the captured version protects both balance and history. No version increment is needed for an operational claim alone.
+Every operation changing the balance, plan, effective dates or movement history used by the calculator must increment the aggregate version. Future withdrawals must insert their movement, update balance and increment version atomically; inserting a child row alone does not increment the aggregate version. All SQL writers must follow the same rule. A coherent read snapshot plus the captured version protects both balance and history. No version increment is needed for an operational claim alone.
 
 ### 10.4 Atomic settlement and fencing
 
@@ -787,6 +799,8 @@ sequenceDiagram
 
 **Scenario 4 — A slow worker returns after its lease expires.** W1 may have been suspended rather than terminated. If W2 has reclaimed a deposit, W1's original token is stale. W1 must not settle interest, delete the claim or overwrite retry metadata. Validate ownership and lease validity atomically with settlement (section 10.4), and condition retry metadata writes on current ownership. Discard stale calculations. If necessary, renew leases while working, using the current token; renewal cannot revive a reservation already lost to another worker.
 
+While a batch is running, the worker renews its claims in a short PostgreSQL transaction approximately every third of the lease duration. The renewal query skips locked rows, including a claim currently being settled. A skipped token remains eligible for the next renewal while its lease is live. Once renewal detects an expired or reassigned token, the worker discards its pending work. Settlement still validates the token and expiry in its own transaction. Renewal stops when the batch exits, so abandoned claims become recoverable after their latest lease expires.
+
 ### 11.5 Financial transaction failures: before and after settlement commit
 
 Consider an eligible Basic deposit with EUR 12,000.00 after January's payment, no subsequent movements, version 5, and a February claim owned by W1. The unchanged calculator returns a EUR 10.00 interest delta for February. The worker must atomically credit the delta, update the last positive payment date, advance the evaluation watermark, increment the version and delete its claim.
@@ -841,9 +855,11 @@ Example with five total attempts (including the initial attempt), one-second ini
 
 Count attempts durably as part of acquisition or otherwise ensure crashes cannot reset the retry budget; do not double-count an attempt during retry scheduling. The exact counting implementation and jitter distribution must be verified by tests. A claim scheduled for a future retry must not be selected early. If ownership has expired or changed, leave the current claim untouched and let the valid owner or lease recovery handle it.
 
+Workers calculate the backoff delay with jitter. PostgreSQL adds it to its clock when persisting a retry and uses that same clock to determine when the retry is due. The injectable business clock remains responsible for financial reference dates. Retry and failure writes return whether the fenced update actually changed the claim. Logs report the recorded transition or flag a rejected update if ownership was lost.
+
 **Scenario 9 — Retry limit exhausted or permanent failure.** Deposit C cannot settle February after its allowed attempts, while deposits A and B complete successfully through April. Persist C's claim as `FAILED` with diagnostic information; do not advance its February watermark. March and April for C remain blocked because their balances depend on February's capitalisation. A and B are unaffected. Once all other work is resolved, the job may terminate as `COMPLETED_WITH_FAILURES`, not `COMPLETED`.
 
-The current policy retains the failed claim and requires explicit recovery: either reopen the relevant job or adopt its failed claim into a later covering job, preserving its unresolved period and retry history. Recovery must deliberately make the claim runnable again with an appropriate retry budget. Never silently delete a failure or skip a month. Whether the next monthly job should automatically recover exhausted transient failures, and how an operator authorises recovery of permanent failures under the two-endpoint constraint, remain open operational decisions; no extra recovery endpoint is assumed.
+The implemented policy retains the failed claim and requires explicit recovery through `InterestPaymentJobService.requestRecovery(jobId): Boolean`. Under the coordinator lock, the service atomically reopens the owning `COMPLETED_WITH_FAILURES` job only if no job is processing and the owning job has failed claims. Its failed claims become `RETRY_PENDING`, immediately due on the database clock, with a fresh attempt budget. The cutoff, unresolved period and last error are preserved, and previous attempts are accumulated in `previous_attempts` while the claim exists. The next acquisition rotates the fencing token. Resolved periods remain excluded by their watermarks. Later jobs do not automatically adopt or bypass failed claims. An operator-facing invocation mechanism is outside the current two-business-endpoint scope.
 
 ### 11.8 When is the job actually complete?
 
@@ -864,13 +880,17 @@ Determine completion from the fixed job scope, deposit watermarks and claims in 
 
 Expose structured logs and metrics for unresolved deposits, active claims, retry delays, conflicts, failures, lease expiry, processing latency and job progress. Include job identity, period and sanitised diagnostic context; avoid sensitive financial details. No third business endpoint is added; client visibility remains limited as described in section 7.
 
+Micrometer and Spring Boot Actuator expose application, worker, batch, processing-phase, transaction-commit, retry, lease, JVM and connection-pool metrics. Optional Docker Compose services provide Prometheus, Grafana and PostgreSQL Exporter, with a provisioned dashboard and local `pg_stat_statements` diagnostics. PostgreSQL alone is sufficient for the application; the monitoring stack is not part of the minimum runtime. The Makefile and `SOLUTION.md` provide local execution instructions.
+
+Retry classification uses PostgreSQL SQLSTATE and Spring's exception categories. Transient errors such as deadlocks and serialization failures are eligible for retry. Known permanent errors such as constraint violations are recorded as failures on the first attempt. Unknown database errors retain the bounded retry policy and log a stack trace with exception messages removed.
+
 The design targets at-least-once work execution with an effectively-once financial effect per deposit and period, provided the version, contiguous watermark, claim fencing and atomic settlement invariants are enforced. The recovery scenarios are covered by the test catalogue in section 13.6 (`REC-01`–`REC-14`), together with submission and deduplication tests in section 13.4. These guarantees are design targets until validated against real PostgreSQL transactions.
 
 ## 12. Configuration
 
 Keep business rules (calendar month-end, eligibility thresholds, annual rates, one payment per period) in the domain or immutable calculator. A mutable `application.yaml` payment day could change contract semantics and cause double or missed payments without a migration policy. Future product-specific calendars can be introduced through a versioned domain policy if required, not by adding speculative implementations now.
 
-Operational configuration is appropriate. Example Spring-style YAML (proposed initial values, not benchmarked):
+Operational configuration is appropriate. Selected local defaults (worker `enabled` defaults to true in the typed configuration):
 
 ```yaml
 interest-payment:
@@ -886,7 +906,9 @@ interest-payment:
     lease-duration: 30s
 ```
 
-UTC is a provisional business timezone. Confirm the contractual timezone before production; changing it may change close boundaries. Use a clock abstraction for deterministic tests, and measure lease duration, throughput, memory use and contention before selecting real operational values. Validate positive batch size and concurrency at startup; bind configuration through typed properties. No Reactor/WebFlux dependency is needed. No automated monthly payment scheduler is required by the kata; polling workers process accepted durable requests.
+UTC is the selected business timezone for the kata (see `ASSUMPTIONS.md`). Confirm the contractual timezone before production; changing it may change close boundaries. Use a clock abstraction for deterministic tests, and measure lease duration, throughput, memory use and contention before selecting real operational values. Validate positive batch size and concurrency at startup; bind configuration through typed properties. No Reactor/WebFlux dependency is needed. No automated monthly payment scheduler is required by the kata; polling workers process accepted durable requests. The polling interval applies to idle or unsuccessful polls, not to successfully processed batches (section 9.4).
+
+Larger batches can spend more time loading history, calculating and waiting for their individual settlements. The batch can run beyond its initial lease while renewals succeed. Size the lease to allow for claim acquisition, database contention and scheduling delays, and keep each individual settlement short enough to finish under its fenced lease. Reserve database pool capacity for renewal as well as polling and settlement.
 
 ## 13. Testing strategy
 
@@ -900,14 +922,14 @@ Write tests in Kotlin using JUnit 5 and Spring Boot integration tests backed by 
 | --- | --- | --- |
 | Calculator characterization | Plain JUnit 5, parameterized tests | Preserve the original calculator's exact behaviour without loading Spring |
 | Domain / application unit tests | JUnit 5, limited test doubles at ports | Calendar, cutoff, historical balance preparation, catch-up ordering and result mapping |
-| Persistence integration | Spring context or focused JDBC/JPA slice + Testcontainers | Real SQL, migrations, constraints, indexes, optimistic writes and claim queries |
+| Persistence integration | Spring context or focused JDBC slice + Testcontainers | Real SQL, migrations, constraints, indexes, optimistic writes and claim queries |
 | Worker integration | `@SpringBootTest` + Testcontainers | Batch execution, transaction boundaries, leases, retries, recovery and job completion |
 | HTTP end-to-end | `@SpringBootTest(webEnvironment = RANDOM_PORT)` + Testcontainers + blocking HTTP client | Both business endpoints, durable acceptance and observable eventual results |
 | Performance / operational checks | Separate opt-in suite against PostgreSQL | Query plans, throughput, contention and bounded resource use |
 
 Use `@DynamicPropertySource` to configure the container datasource (or Spring Boot `@ServiceConnection` if supported by the selected version). Reuse a container within a test suite where practical; isolate test data, not the database semantics. Do not wrap concurrent or HTTP end-to-end tests in a test-managed rollback transaction: workers need independently committed fixtures and separate connections. Disable automatic polling by default in deterministic integration tests and invoke the real worker tick explicitly; keep a small end-to-end suite with polling enabled. Inject a controllable business `Clock`; use controlled database timestamps/expired lease fixtures for database-clock semantics. Use a bounded condition wait (e.g. Awaitility) for eventual assertions, not fixed sleeps.
 
-Priority: **P0** = essential acceptance/financial safety; **P1** = operational robustness and additional boundaries; **P2** = opt-in performance verification. The following tables are the proposed implementation backlog, not evidence that tests already pass.
+Priority: **P0** = essential acceptance/financial safety; **P1** = operational robustness and additional boundaries; **P2** = opt-in performance verification. The following tables preserve the original implementation backlog and its stable scenario IDs. Test execution evidence is recorded separately under References and verification status.
 
 ### 13.2 Calculator characterization — immutable original method
 
@@ -928,7 +950,7 @@ Each boundary case below uses an independent deposit with balance 12,000.00. Ver
 | --- | --- | --- | --- | --- |
 | CAL-09 | Two direct eligible Basic invocations on same deposit | 12,020.01; original method is not itself idempotent | P0 | A12 |
 | CAL-10 | Same independent inputs as whole list, partitioned lists and singleton lists | Identical balances and last positive-interest dates per deposit | P0 | A02, A12 |
-| CAL-11 | Zero balance or rounded-zero interest | No positive credit or positive-interest date advancement | P0 | B11, A12 |
+| CAL-11 | Zero balance or rounded-zero interest | Zero gross interest leaves the date unchanged; positive gross interest rounded to zero leaves the balance unchanged but advances the original calculator input date | P0 | B11, A12 |
 | CAL-12 | Positive interest and existing last payment date | Reference date written as defined by starter | P0 | A12 |
 | CAL-13 | Rounding near half-cent and decimal boundaries | Literal expected values verified against original Java numeric semantics | P0 | A12, B09 |
 | CAL-14 | Empty input list / mixed plans | Empty is safe; each independent result matches characterization | P1 | A02, A12 |
@@ -964,7 +986,7 @@ Use independent fixtures with explicit opening dates, watermarks and booked bala
 | BUS-21 | Deposit opened after cutoff | Not claimed or modified | P0 | B11, A08 |
 | BUS-22 | Existing watermark already at or beyond cutoff | No credit, no date regression, no new claim | P0 | B06, B07 |
 | BUS-23 | Mixed reference periods in one claimed batch | Calculator called with subsets sharing a reference date; correct independent results | P0 | A02 |
-| BUS-24 | Detached historical calculation input | No dirty-checking or accidental persistence of reconstructed principal | P0 | A02, B05 |
+| BUS-24 | Detached historical calculation input | No accidental persistence of reconstructed principal | P0 | A02, B05 |
 
 BUS-17 verifies the controlled data fixture, not detection of unknown movements. A future ledger integration would require separate tests if introduced.
 
@@ -975,7 +997,7 @@ BUS-17 verifies the controlled data fixture, not detection of unknown movements.
 | API-01 | GET with no deposits | 200 and empty array | P0 | A11 |
 | API-02 | GET mixed deposits, with and without withdrawals | Required fields, correct associations, empty withdrawal list where applicable | P0 | A11 |
 | API-03 | POST with supplied/omitted date, worker paused | Accepted job visible in DB after response; balances unchanged; no claims or calculator invocation yet | P0 | A01, A11, A13 |
-| API-04 | Malformed date / future date | Proposed 400; no job persisted | P1 | B01, A11 |
+| API-04 | Malformed date / future date | 400; no job persisted | P1 | B01, A11 |
 | API-05 | Durable enqueue fails | No success response and no committed job | P0 | A01, A11 |
 | API-06 | Duplicate requests, including concurrent submissions | Same logical operation ID; one row for cutoff | P0 | B06, A01 |
 | API-07 | Lost acceptance response followed by resubmission | Existing job returned; no duplicated payment | P0 | B06, A01 |
@@ -985,7 +1007,7 @@ BUS-17 verifies the controlled data fixture, not detection of unknown movements.
 | API-11 | OpenAPI contract | Exactly two business operations; optional date and async semantics documented | P1 | A11 |
 | API-12 | Two distinct cutoffs submitted while first active | One active global job; next waits; older cutoff can become a no-op | P0 | A01, B07 |
 
-Assert the selected acceptance status (`202` currently recommended, see section 7) rather than assuming the job has completed when HTTP returns. Verify the endpoint does not scan deposits or materialize per-deposit tasks (e.g. targeted SQL capture with a representative fixture, not a fragile elapsed-time assertion).
+Assert the selected acceptance status (`202`, see section 7) rather than assuming the job has completed when HTTP returns. Verify the endpoint does not scan deposits or materialize per-deposit tasks (e.g. targeted SQL capture with a representative fixture, not a fragile elapsed-time assertion).
 
 ### 13.5 Persistence, claims and concurrency tests
 
@@ -1006,7 +1028,7 @@ Use PostgreSQL with real independent transactions. Orchestrate interleavings wit
 | CON-04 | February in progress; another worker attempts March | March cannot overtake February, even if optimistic versions would otherwise match | P0 | B07, A04 |
 | CON-05 | Zero-interest result computed on stale version | Watermark not advanced; claim retained for fresh evaluation | P0 | A03, B11 |
 | CON-06 | Concurrent withdrawal during calculation after claim commit | Withdrawal can commit without waiting for calculation's full duration; stale calculation cannot commit | P0 | A03, A04 |
-| CON-07 | Atomic withdrawal writer fails after inserting movement | Both movement and booked balance/version rollback | P1 | A03, B10 |
+| CON-07 | JDBC withdrawal test fixture fails after inserting movement | Both movement and booked balance/version rollback; validates the writer protocol, not a production withdrawal endpoint | P1 | A03, B10 |
 | CON-08 | Version matches but expected previous watermark does not | Conditional update fails; no gap or duplicate payment | P0 | A05, B06, B11 |
 | CON-09 | Retry after another valid settlement | Recheck current watermark; never pay already resolved period | P0 | B06, A06 |
 
@@ -1021,13 +1043,13 @@ Use PostgreSQL with real independent transactions. Orchestrate interleavings wit
 | REC-03 | Worker dies after settlement commit | Restart cannot duplicate payment; claim already removed | P0 | A05, B06 |
 | REC-04 | Failure after rollback but before retry metadata commit | Lease expiry enables recovery; no lost work | P1 | A06 |
 | REC-05 | Retry not yet due | Not selected until nextAttemptAt; other work continues | P0 | A06 |
-| REC-06 | Transient conflict resolves within retry limit | Fresh calculation succeeds; no duplicate credit | P0 | A03, A06 |
+| REC-06 | Transient conflict resolves within retry limit | Worker automatically schedules retry; fresh calculation succeeds using updated data; no duplicate credit | P0 | A03, A06 |
 | REC-07 | Retry limit exhausted | Failed claim retained; later periods blocked only for affected deposit | P0 | A06, B07 |
 | REC-08 | Expired lease / stale owner writes retry metadata or result | Token check rejects stale action; current claim unaffected | P0 | A04, A06 |
 | REC-09 | Empty discovery while other worker holds live claim | Job remains active | P0 | A01, A04 |
 | REC-10 | Only delayed retry / expired claim remains | Job not prematurely complete; retry/reclaim occurs | P0 | A01, A06 |
 | REC-11 | All remaining work durably failed | COMPLETED_WITH_FAILURES; unresolved watermark and recovery data retained | P0 | A01, A06, B08 |
-| REC-12 | Explicit recovery of failed claim | Original unresolved period resumes before subsequent ones | P1 | A06, B07 |
+| REC-12 | Explicit recovery of failed claim | Owning job reopens only when no job is active; original period and error retained, attempt budget reset, fresh token on acquisition; original period resumes before subsequent ones | P1 | A06, B07 |
 | REC-13 | Restart application against same database | Durable jobs, retry metadata, claims and settled progress retained | P0 | A01, A06 |
 | REC-14 | Transient deadlock / database timeout | Bounded retry, no global rollback of earlier independent commits | P1 | A06, A05 |
 
@@ -1043,7 +1065,7 @@ Use a new transaction for each retry; verify actual rollback, not just exception
 | OPS-04 | Representative data with many already evaluated deposits and few pending | Inspect `EXPLAIN (ANALYZE, BUFFERS)` for actual claim query; verify matching watermark expression index is usable | P2 | A10, A08 |
 | OPS-05 | Large withdrawal history across many deposits | Inspect plan for deposit/date lookup and measure preparation query count | P2 | A10, B05 |
 | OPS-06 | Large catch-up backlog with concurrent normal withdrawals | Measure throughput, conflict rate, lease expiry, connection utilisation and memory; no duplicate credits or gaps | P2 | A03, A06, A09 |
-| OPS-07 | Acceptance with increasing deposit counts | Measure enqueue latency separately from job completion; no eager per-deposit materialisation | P2 | A01, A08 |
+| OPS-07 | Acceptance with increasing deposit counts | Measure enqueue latency separately; inspect executed SQL for absence of eager deposit discovery or claim materialisation; indexed maximum-ID lookup is permitted | P2 | A01, A08 |
 
 Index existence alone does not demonstrate index efficiency. PostgreSQL may legitimately choose sequential scans for small tables or high-selectivity results; do not assert an exact query plan in normal CI. Seed representative distributions, run ANALYZE, and document measurements separately. No production SLA or numeric throughput target has been agreed.
 
@@ -1060,23 +1082,27 @@ This is test-first/TDD by vertical slice, not a requirement to write all 87 test
 
 For financial assertions check exact monetary values, last positive payment date, contiguous evaluation watermark, version transitions, withdrawal records and claim state. For asynchronous assertions check committed job state and eventual outcomes within a bounded timeout. No test should depend on system today, arbitrary sleep, or execution order. Run unit and PostgreSQL integration suites in CI with a Docker-compatible runtime; document the actual build commands after selecting the build tool. All P0 tests should pass before submission; prioritise P1 and P2 based on time available. Do not claim coverage percentages, performance guarantees or successful test execution until measured.
 
-## 14. Trade-offs and open issues
+## 14. Trade-offs and remaining limitations
 
 | Issue | Position / required action |
 | --- | --- |
-| Upstream behavioural compatibility | Highest assessment risk: the new policies alter API outcomes. Keep calculator unchanged, isolate policies and document deviations explicitly. A strict wrapper applying one monthly amount per request to the current balance is the lower-risk interpretation of the original kata, but is not our selected product design. |
+| Calculation vs. orchestration | The original method remains the authority for one monthly calculation. A direct one-call wrapper would be simpler but would not address the selected policies for catch-up, historical balances and repeated requests. The application implements these policies around the unchanged method. |
 | Historical completeness | Unresolved schema limitation: the starter lacks top-up and full movement history. Use controlled withdrawal-only data for the exercise; obtain a ledger if other movements are supported. No speculative detection or status is implemented. |
-| Date semantics | Month-end is selected; the closed-period cutoff interpretation for arbitrary/default dates in section 3.4 is a new recommendation to confirm. |
-| Acceptance status | `202` recommended; `200` was proposed by the user for job submission. Confirm final contract. |
+| Date semantics | Closed calendar month-end, with optional date defaulting to business today; see section 3.4 and `ASSUMPTIONS.md`. |
+| Acceptance status | `202 Accepted` acknowledges durable work rather than completed financial settlement. |
 | Client progress | No extra business endpoint; accepted trade-off for the kata. Duplicate submissions can return existing job state; internal visibility is required. |
 | Scale | Millions of accounts are a design scenario, not an assignment SLA. Benchmark before claiming scalability. Jobs, lazy claims and workers add complexity for a take-home, but avoid eagerly materializing tasks. |
 | Migration baseline | Seeded last payment dates must imply a contiguous resolved history, or require reconciliation evidence. |
-| Technology and timezone | Kotlin/JVM (JDK 17), Spring MVC and blocking persistence are selected; PostgreSQL and UTC remain proposed. |
+| Technology and timezone | Kotlin/JVM (JDK 17), Spring MVC, Spring JDBC, PostgreSQL and UTC are selected. |
+| Recovery access | Explicit recovery is available through the internal service; operator-facing invocation is a future extension. |
+| Settlement throughput | Individual commits isolate failures; consolidating SQL or batching commits was deliberately deferred. See section 9.4. |
 | Late financial adjustments | Backdated movements into settled periods and interest reconciliation are out of scope. |
 
 Alternatives deliberately rejected for this design: fixed 30-day scheduling; interest on the current balance for historical months; daily-only deduplication; skipping missing months; a global financial transaction; global financial locking; recalculating all deposits after a single conflict; precomputing definitive interest in the request; and relying solely on an in-memory queue.
 
 ## 15. Implementation and submission checklist
+
+The following is the original test-first implementation and submission checklist supplied with the plan. It is retained as a historical specification rather than a live claim that every item was independently reverified during this documentation update.
 
 - [ ] Use the Kotlin starter exclusively for the solution and run its baseline tests. Configure the Kotlin JVM target and toolchain to JDK 17.
 - [ ] Add literal expected-value calculator regression tests without editing the original calculator.
@@ -1098,5 +1124,6 @@ Alternatives deliberately rejected for this design: fixed 30-day scheduling; int
 ### References and verification status
 
 - [Original assignment README](https://github.com/ikigai-digital/time-deposit-take-home-kata/blob/main/README.md), reviewed on 2026-12-05.
-- The original starter code is authoritative. This revision updates the simplified component boundaries and test-first plan from the discussion on 2026-12-06; no new source verification was performed. The Kotlin contracts are design drafts and have not been compiled against the selected starter. The calculator's source has not been re-executed or modified as part of this document revision; no implementation, tests or performance benchmarks have been run here.
-- This document consolidates the latest discussion and explicitly identifies additional design recommendations where the conversation left an operational detail unsettled.
+- Version 1.0 was reconciled against the final implementation snapshot available on 2026-12-06. SQL drafts, worked scenarios and the original test catalogue remain design specifications; the source and migrations are authoritative for exact implementation details.
+- The Maven reports supplied with that snapshot record 27 unit/characterization tests and 71 integration tests passing, with zero failures or errors; four optional performance tests were skipped in that execution. Additional scheduling, lease and recovery regression tests complement the original 87 scenario IDs. No fresh test execution was performed as part of this documentation update.
+- Local performance observations and their limitations are recorded in section 9.4. See [SOLUTION.md](SOLUTION.md) for build and verification commands.
