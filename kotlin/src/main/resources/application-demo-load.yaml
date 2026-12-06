@@ -1,0 +1,9 @@
+spring:
+  main:
+    web-application-type: none
+  flyway:
+    locations: classpath:db/migration,classpath:db/demo,classpath:db/demo-load
+
+interest-payment:
+  worker:
+    enabled: false
