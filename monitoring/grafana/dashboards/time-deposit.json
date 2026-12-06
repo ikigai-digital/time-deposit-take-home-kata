@@ -1,0 +1,1943 @@
+{
+  "uid": "time-deposit",
+  "title": "Time Deposit",
+  "tags": [
+    "time-deposit"
+  ],
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 3,
+  "timezone": "browser",
+  "refresh": "5s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 18,
+      "type": "row",
+      "title": "Application throughput",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Application scrape",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Down",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Up",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"time-deposit\"}",
+          "legendFormat": "Scrape",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Unresolved deposits",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(interest_payment_deposits_unresolved{job=\"time-deposit\"})",
+          "legendFormat": "Deposits",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Active claims",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(interest_payment_claims{job=\"time-deposit\",status=\"CLAIMED\"})",
+          "legendFormat": "Claimed",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Expired leases",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(interest_payment_claims_expired{job=\"time-deposit\"})",
+          "legendFormat": "Expired",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Jobs by status",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (interest_payment_jobs{job=\"time-deposit\"})",
+          "legendFormat": "{{status}}",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Claims by status",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (interest_payment_claims{job=\"time-deposit\"})",
+          "legendFormat": "{{status}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum(interest_payment_claims_expired{job=\"time-deposit\"})",
+          "legendFormat": "Expired leases",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "description": "Expired leases are a subset of claimed work."
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Settlement throughput by outcome",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (rate(interest_payment_settlement_total{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "{{outcome}}",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Evaluated deposit periods per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(interest_payment_settlement_total{job=\"time-deposit\",outcome=\"SETTLED\"}[$__rate_interval]))",
+          "legendFormat": "Evaluated",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "description": "Counts newly committed period evaluations, including zero-interest settlements. Retries and already resolved periods are excluded."
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "GET /time-deposits response time",
+      "description": "Spring Boot’s HTTP timer, including all response statuses. Send a GET request to start collecting samples.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(http_server_requests_seconds_sum{job=\"time-deposit\",method=\"GET\",uri=\"/time-deposits\"}[$__rate_interval])) / (sum(rate(http_server_requests_seconds_count{job=\"time-deposit\",method=\"GET\",uri=\"/time-deposits\"}[$__rate_interval])) > 0)",
+          "legendFormat": "Mean",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "max(max_over_time(http_server_requests_seconds_max{job=\"time-deposit\",method=\"GET\",uri=\"/time-deposits\"}[$__rate_interval]))",
+          "legendFormat": "Maximum recorded",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"time-deposit\",method=\"GET\",uri=\"/time-deposits\"}[$__rate_interval])))",
+          "legendFormat": "P95",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"time-deposit\",method=\"GET\",uri=\"/time-deposits\"}[$__rate_interval])))",
+          "legendFormat": "P99",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Interest payment job total time",
+      "description": "Elapsed time from submission to committed finalization, including queueing and retries. For a recovered job, the timer still starts at the original submission.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status)(rate(interest_payment_job_duration_seconds_sum{job=\"time-deposit\"}[$__rate_interval])) / (sum by (status)(rate(interest_payment_job_duration_seconds_count{job=\"time-deposit\"}[$__rate_interval])) > 0)",
+          "legendFormat": "Mean {{status}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "max by (status)(max_over_time(interest_payment_job_duration_seconds_max{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Maximum recorded {{status}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.95, sum by (le, status) (rate(interest_payment_job_duration_seconds_bucket{job=\"time-deposit\"}[$__rate_interval])))",
+          "legendFormat": "P95 {{status}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "expr": "histogram_quantile(0.99, sum by (le, status) (rate(interest_payment_job_duration_seconds_bucket{job=\"time-deposit\"}[$__rate_interval])))",
+          "legendFormat": "P99 {{status}}",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "type": "row",
+      "title": "Processing breakdown",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Phase duration · mean",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (phase)(rate(interest_payment_phase_seconds_sum{job=\"time-deposit\"}[$__rate_interval])) / (sum by (phase)(rate(interest_payment_phase_seconds_count{job=\"time-deposit\"}[$__rate_interval])) > 0)",
+          "legendFormat": "{{phase}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 27
+      }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Phase duration · maximum",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (phase)(max_over_time(interest_payment_phase_seconds_max{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "{{phase}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 27
+      },
+      "description": "Micrometer time-window maximum."
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Phase duration · P95",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, phase) (rate(interest_payment_phase_seconds_bucket{job=\"time-deposit\"}[$__rate_interval])))",
+          "legendFormat": "{{phase}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 34
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Phase duration · P99",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.99, sum by (le, phase) (rate(interest_payment_phase_seconds_bucket{job=\"time-deposit\"}[$__rate_interval])))",
+          "legendFormat": "{{phase}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 34
+      }
+    },
+    {
+      "id": 25,
+      "type": "bargauge",
+      "title": "Phase operations in selected range",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (phase) (increase(interest_payment_phase_seconds_count{job=\"time-deposit\"}[$__range]))",
+          "legendFormat": "{{phase}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 41
+      },
+      "description": "Operations have different granularity. For example, historical reconstruction is per deposit and claim acquisition is per attempt.",
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "bargauge",
+      "title": "Cumulative phase duration in selected range",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (phase) (increase(interest_payment_phase_seconds_sum{job=\"time-deposit\"}[$__range]))",
+          "legendFormat": "{{phase}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 41
+      },
+      "description": "Time is summed across workers. Claim acquisition, lease renewal and job finalization enclose commits. The commit series covers application JDBC commits. These values cannot be added to obtain elapsed job time.",
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 27,
+      "type": "row",
+      "title": "Workers",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "Worker utilization",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg(interest_payment_worker_utilization{job=\"time-deposit\"})",
+          "legendFormat": "Occupied worker slots",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 49
+      },
+      "description": "Fraction of configured worker slots occupied, including waiting on I/O."
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "Executor queue size",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (executor) (interest_payment_executor_queue_size{job=\"time-deposit\"})",
+          "legendFormat": "{{executor}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 49
+      },
+      "description": "Queues include delayed tasks for scheduled polling and lease renewal."
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "Batch fill ratio",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(interest_payment_batch_fill_ratio_sum{job=\"time-deposit\"}[$__rate_interval])) / (sum(rate(interest_payment_batch_fill_ratio_count{job=\"time-deposit\"}[$__rate_interval])) > 0)",
+          "legendFormat": "Claimed / configured capacity",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 56
+      },
+      "description": "Includes empty acquisitions. Polls without an active job and jobs without a cutoff are excluded."
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Empty batch acquisitions per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(interest_payment_batch_acquisition_empty_total{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Empty acquisitions",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 56
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Mean concurrent worker polls",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (rate(interest_payment_poll_seconds_sum{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Concurrent polls",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "description": "Average worker occupancy from poll execution seconds per elapsed second over the query window."
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Worker poll duration",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 63,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (rate(interest_payment_poll_seconds_sum{job=\"time-deposit\"}[$__rate_interval])) / (sum (rate(interest_payment_poll_seconds_count{job=\"time-deposit\"}[$__rate_interval])) > 0)",
+          "legendFormat": "Mean",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "max(max_over_time(interest_payment_poll_seconds_max{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Maximum",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Retries and poll failures",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 70,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (rate(interest_payment_retry_delay_seconds_count{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Scheduled retries",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum (rate(interest_payment_poll_failures_total{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Poll failures",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Scheduled retry delay",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 70,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (rate(interest_payment_retry_delay_seconds_sum{job=\"time-deposit\"}[$__rate_interval])) / (sum (rate(interest_payment_retry_delay_seconds_count{job=\"time-deposit\"}[$__rate_interval])) > 0)",
+          "legendFormat": "Mean",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "max(max_over_time(interest_payment_retry_delay_seconds_max{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Maximum",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "description": "The configured backoff recorded when a retry is scheduled."
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Interest payment batch processing time",
+      "description": "Time spent processing each non-empty claimed batch, including settlement and retry handling.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(interest_payment_batch_seconds_sum{job=\"time-deposit\"}[$__rate_interval])) / (sum(rate(interest_payment_batch_seconds_count{job=\"time-deposit\"}[$__rate_interval])) > 0)",
+          "legendFormat": "Mean",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "max(max_over_time(interest_payment_batch_seconds_max{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Maximum recorded",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(interest_payment_batch_seconds_bucket{job=\"time-deposit\"}[$__rate_interval])))",
+          "legendFormat": "P95",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(interest_payment_batch_seconds_bucket{job=\"time-deposit\"}[$__rate_interval])))",
+          "legendFormat": "P99",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "type": "row",
+      "title": "Connection pool",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 84,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "HikariCP connections",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 85,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(hikaricp_connections_active{job=\"time-deposit\"})",
+          "legendFormat": "Active",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum(hikaricp_connections_idle{job=\"time-deposit\"})",
+          "legendFormat": "Idle",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "sum(hikaricp_connections_pending{job=\"time-deposit\"})",
+          "legendFormat": "Waiting",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "expr": "sum(hikaricp_connections_max{job=\"time-deposit\"})",
+          "legendFormat": "Limit",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "type": "timeseries",
+      "title": "HikariCP connection timeouts",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(hikaricp_connections_timeout_total{job=\"time-deposit\"}[$__rate_interval])",
+          "legendFormat": "{{pool}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 85
+      }
+    },
+    {
+      "id": 34,
+      "type": "timeseries",
+      "title": "HikariCP connection acquisition",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pool)(rate(hikaricp_connections_acquire_seconds_sum{job=\"time-deposit\"}[$__rate_interval])) / (sum by (pool)(rate(hikaricp_connections_acquire_seconds_count{job=\"time-deposit\"}[$__rate_interval])) > 0)",
+          "legendFormat": "Mean · {{pool}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le, pool) (rate(hikaricp_connections_acquire_seconds_bucket{job=\"time-deposit\"}[$__rate_interval])))",
+          "legendFormat": "P95 · {{pool}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le, pool) (rate(hikaricp_connections_acquire_seconds_bucket{job=\"time-deposit\"}[$__rate_interval])))",
+          "legendFormat": "P99 · {{pool}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "expr": "max by (pool)(max_over_time(hikaricp_connections_acquire_seconds_max{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Maximum · {{pool}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 92
+      }
+    },
+    {
+      "id": 35,
+      "type": "timeseries",
+      "title": "HikariCP connection usage",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pool)(rate(hikaricp_connections_usage_seconds_sum{job=\"time-deposit\"}[$__rate_interval])) / (sum by (pool)(rate(hikaricp_connections_usage_seconds_count{job=\"time-deposit\"}[$__rate_interval])) > 0)",
+          "legendFormat": "Mean · {{pool}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le, pool) (rate(hikaricp_connections_usage_seconds_bucket{job=\"time-deposit\"}[$__rate_interval])))",
+          "legendFormat": "P95 · {{pool}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le, pool) (rate(hikaricp_connections_usage_seconds_bucket{job=\"time-deposit\"}[$__rate_interval])))",
+          "legendFormat": "P99 · {{pool}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "expr": "max by (pool)(max_over_time(hikaricp_connections_usage_seconds_max{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Maximum · {{pool}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 92
+      }
+    },
+    {
+      "id": 36,
+      "type": "timeseries",
+      "title": "HikariCP connection creation",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pool)(rate(hikaricp_connections_creation_seconds_sum{job=\"time-deposit\"}[$__rate_interval])) / (sum by (pool)(rate(hikaricp_connections_creation_seconds_count{job=\"time-deposit\"}[$__rate_interval])) > 0)",
+          "legendFormat": "Mean · {{pool}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le, pool) (rate(hikaricp_connections_creation_seconds_bucket{job=\"time-deposit\"}[$__rate_interval])))",
+          "legendFormat": "P95 · {{pool}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le, pool) (rate(hikaricp_connections_creation_seconds_bucket{job=\"time-deposit\"}[$__rate_interval])))",
+          "legendFormat": "P99 · {{pool}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "expr": "max by (pool)(max_over_time(hikaricp_connections_creation_seconds_max{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Maximum · {{pool}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 99
+      }
+    },
+    {
+      "id": 37,
+      "type": "row",
+      "title": "JVM",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 106,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "JVM heap",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 107,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(jvm_memory_used_bytes{job=\"time-deposit\",area=\"heap\"})",
+          "legendFormat": "Used",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum(jvm_memory_committed_bytes{job=\"time-deposit\",area=\"heap\"})",
+          "legendFormat": "Committed",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "JVM threads",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 107,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(jvm_threads_live_threads{job=\"time-deposit\"})",
+          "legendFormat": "Live",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum(jvm_threads_daemon_threads{job=\"time-deposit\"})",
+          "legendFormat": "Daemon",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "type": "timeseries",
+      "title": "CPU utilization",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg(process_cpu_usage{job=\"time-deposit\"})",
+          "legendFormat": "Application process",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "avg(system_cpu_usage{job=\"time-deposit\"})",
+          "legendFormat": "System",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 114
+      }
+    },
+    {
+      "id": 39,
+      "type": "timeseries",
+      "title": "Garbage collection pause",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(jvm_gc_pause_seconds_sum{job=\"time-deposit\"}[$__rate_interval])) / (sum(rate(jvm_gc_pause_seconds_count{job=\"time-deposit\"}[$__rate_interval])) > 0)",
+          "legendFormat": "Mean",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "max(max_over_time(jvm_gc_pause_seconds_max{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Maximum",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 114
+      }
+    },
+    {
+      "id": 40,
+      "type": "timeseries",
+      "title": "JVM non-heap and direct memory",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(jvm_memory_used_bytes{job=\"time-deposit\",area=\"nonheap\"})",
+          "legendFormat": "Non-heap",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum(jvm_buffer_memory_used_bytes{job=\"time-deposit\",id=\"direct\"})",
+          "legendFormat": "Direct buffers",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 121
+      }
+    },
+    {
+      "id": 41,
+      "type": "timeseries",
+      "title": "JVM allocation and promotion",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(jvm_gc_memory_allocated_bytes_total{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Allocated",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(jvm_gc_memory_promoted_bytes_total{job=\"time-deposit\"}[$__rate_interval]))",
+          "legendFormat": "Promoted",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 121
+      }
+    },
+    {
+      "id": 42,
+      "type": "row",
+      "title": "PostgreSQL",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 128,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 43,
+      "type": "timeseries",
+      "title": "PostgreSQL scrape and connection",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"postgres\"}",
+          "legendFormat": "Exporter scrape",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        },
+        {
+          "refId": "B",
+          "expr": "pg_up{job=\"postgres\"}",
+          "legendFormat": "Database connection",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 129
+      }
+    },
+    {
+      "id": 44,
+      "type": "timeseries",
+      "title": "SQL calls and database transactions per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (datname) (rate(pg_stat_statements_calls_total{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval]))",
+          "legendFormat": "Tracked SQL calls · {{datname}}",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        },
+        {
+          "refId": "B",
+          "expr": "rate(pg_stat_database_xact_commit{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval])",
+          "legendFormat": "Commits · {{datname}}",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        },
+        {
+          "refId": "C",
+          "expr": "rate(pg_stat_database_xact_rollback{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval])",
+          "legendFormat": "Rollbacks · {{datname}}",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 129
+      },
+      "description": "SQL calls reflect the statements collected by the exporter. Transaction counters cover the whole database."
+    },
+    {
+      "id": 45,
+      "type": "timeseries",
+      "title": "Top SQL statements by execution time per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(5, sum by (datname, queryid) (rate(pg_stat_statements_seconds_total{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval])))",
+          "legendFormat": "{{datname}} · {{queryid}}",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 136
+      },
+      "description": "Execution seconds per elapsed second. Match queryid against pg_stat_statements for SQL text."
+    },
+    {
+      "id": 46,
+      "type": "timeseries",
+      "title": "Mean SQL execution time of busiest statements",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (datname, queryid) (rate(pg_stat_statements_seconds_total{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval])) / (sum by (datname, queryid) (rate(pg_stat_statements_calls_total{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval])) > 0)) and on (datname, queryid) topk(5, sum by (datname, queryid) (rate(pg_stat_statements_seconds_total{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval])))",
+          "legendFormat": "{{datname}} · {{queryid}}",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 136
+      }
+    },
+    {
+      "id": 47,
+      "type": "timeseries",
+      "title": "PostgreSQL lock waits",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pg_lock_waits_sessions{job=\"postgres\"}",
+          "legendFormat": "Sessions waiting on a lock",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 143
+      },
+      "description": "Point-in-time count from pg_stat_activity. Lock waits shorter than the scrape interval may be missed."
+    },
+    {
+      "id": 48,
+      "type": "timeseries",
+      "title": "PostgreSQL deadlocks per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(pg_stat_database_deadlocks{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval])",
+          "legendFormat": "{{datname}}",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 143
+      }
+    },
+    {
+      "id": 49,
+      "type": "timeseries",
+      "title": "PostgreSQL shared buffer hit ratio",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(pg_stat_database_blks_hit{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval]) / ((rate(pg_stat_database_blks_hit{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval]) + rate(pg_stat_database_blks_read{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval])) > 0)",
+          "legendFormat": "{{datname}}",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 150
+      },
+      "description": "PostgreSQL shared buffer hit ratio. A read outside shared buffers may still be served by the operating system cache."
+    },
+    {
+      "id": 50,
+      "type": "timeseries",
+      "title": "PostgreSQL data-file I/O time per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(pg_stat_database_blk_read_time{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval]) / 1000",
+          "legendFormat": "Read · {{datname}}",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        },
+        {
+          "refId": "B",
+          "expr": "rate(pg_stat_database_blk_write_time{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval]) / 1000",
+          "legendFormat": "Write · {{datname}}",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 150
+      }
+    },
+    {
+      "id": 51,
+      "type": "timeseries",
+      "title": "PostgreSQL shared buffer misses per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(pg_stat_database_blks_read{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval])",
+          "legendFormat": "Blocks read · {{datname}}",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 157
+      }
+    },
+    {
+      "id": 52,
+      "type": "timeseries",
+      "title": "PostgreSQL temporary file writes",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(pg_stat_database_temp_bytes{job=\"postgres\",datname!=\"\",datname!~\"template[01]\"}[$__rate_interval])",
+          "legendFormat": "Temporary bytes · {{datname}}",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 157
+      }
+    },
+    {
+      "id": 53,
+      "type": "timeseries",
+      "title": "WAL generation",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(pg_stat_wal_wal_bytes{job=\"postgres\"}[$__rate_interval])",
+          "legendFormat": "WAL generated",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 164
+      }
+    },
+    {
+      "id": 54,
+      "type": "timeseries",
+      "title": "WAL I/O time per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(pg_stat_wal_write_seconds_total{job=\"postgres\"}[$__rate_interval])",
+          "legendFormat": "Write",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        },
+        {
+          "refId": "B",
+          "expr": "rate(pg_stat_wal_sync_seconds_total{job=\"postgres\"}[$__rate_interval])",
+          "legendFormat": "Sync",
+          "range": true,
+          "instant": false,
+          "interval": "15s"
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 164
+      }
+    }
+  ]
+}
