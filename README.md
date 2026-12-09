@@ -23,25 +23,37 @@ on first use. On Windows, use `mvnw.cmd` in place of `./mvnw`.
 ./mvnw -f java/pom.xml test
 ```
 
-The calculator tests run without a database.
+The calculator tests run without a database. With Docker running, use `./mvnw -f java/pom.xml verify`
+to also run the PostgreSQL integration tests with Testcontainers.
 
 ## Run locally
 
-Start the Spring Boot application from the repository root. It listens on port 8080 by default.
-
-```sh
-./mvnw -f java/pom.xml spring-boot:run
-```
-
-The application starts without PostgreSQL at this stage. To start the local database with Docker
-Compose, run the following command.
+Start PostgreSQL from the repository root.
 
 ```sh
 docker compose up -d --wait postgres
 ```
 
+Start Spring Boot in another terminal. Flyway applies the schema migrations at startup. The
+application listens on port 8080 by default.
+
+```sh
+./mvnw -f java/pom.xml spring-boot:run
+```
+
 Connect to `127.0.0.1:5432` with database `time_deposits`, username `time_deposit` and password
-`time_deposit`. Set `POSTGRES_PORT` before starting Compose to use a different local port.
+`time_deposit`. Set the same `POSTGRES_PORT` in both terminals to use a different local port.
+The standard `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and
+`SPRING_DATASOURCE_PASSWORD` environment variables override the local connection defaults.
+
+After the application starts, you can load demo deposits and withdrawals. Existing rows with the
+same IDs retain their data.
+
+```sh
+docker compose exec -T postgres psql --single-transaction --set=ON_ERROR_STOP=1 \
+  --username=time_deposit --dbname=time_deposits < java/src/main/resources/db/seed/demo.sql
+```
+
 Run `docker compose down` to stop the service and keep the named data volume.
 
 See [the implementation plan](docs/PLAN.md) for API and persistence progress.
