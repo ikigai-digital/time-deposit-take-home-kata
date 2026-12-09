@@ -11,28 +11,40 @@ Your job is to build that missing layer around the existing calculator.
 The existing `TimeDepositCalculator.updateBalance` method is **functioning correctly** in
 production; keep its behaviour unchanged.
 
-The starter projects in this repository are that developer's original code, and **the code is
-the source of truth**. The description below is here to help you understand what it does — if
-the words and the code ever disagree, the code wins.
+The original Java calculator is the source of truth for the calculation. The description below
+summarises its behaviour.
 
-## Starters
+## Build and test
 
-The same calculator is provided in five languages. **Pick exactly ONE** and build your solution
-in it.
+Install JDK 25 and run the test suite from the repository root. The Maven Wrapper downloads Maven
+on first use. On Windows, use `mvnw.cmd` in place of `./mvnw`.
 
-| Folder | Language | Build / test |
-|--------|----------|--------------|
-| `java/` | Java | `mvn test` |
-| `kotlin/` | Kotlin | `mvn test` |
-| `c#/` | C# | `dotnet test c#/time-deposit-kata-net.sln` |
-| `python/` | Python | `python3 -m unittest` (run from `python/`) |
-| `typescript/` | TypeScript | `yarn test` (this starts Jest in watch mode — press `q` to quit) |
+```sh
+./mvnw -f java/pom.xml test
+```
 
-Prerequisites: JDK 17 for `java/` and `kotlin/` (run `mvn` from inside those folders), .NET 9 for
-`c#/`, Node 16+ for `typescript/`, Python 3 for `python/`.
+The calculator tests run without a database.
 
-Java is the reference implementation. If a port of the calculator ever disagrees with the Java
-numbers, **Java defines what is correct**.
+## Run locally
+
+Start the Spring Boot application from the repository root. It listens on port 8080 by default.
+
+```sh
+./mvnw -f java/pom.xml spring-boot:run
+```
+
+The application starts without PostgreSQL at this stage. To start the local database with Docker
+Compose, run the following command.
+
+```sh
+docker compose up -d --wait postgres
+```
+
+Connect to `127.0.0.1:5432` with database `time_deposits`, username `time_deposit` and password
+`time_deposit`. Set `POSTGRES_PORT` before starting Compose to use a different local port.
+Run `docker compose down` to stop the service and keep the named data volume.
+
+See [the implementation plan](docs/PLAN.md) for API and persistence progress.
 
 ## Existing behaviour (what the code does)
 
@@ -53,12 +65,12 @@ All rates are **annual**. The plan rules are:
 - The interest is **rounded to 2 decimal places with half-up rounding** — in the Java reference
   `new BigDecimal(interest).setScale(2, RoundingMode.HALF_UP)` — and then added to the balance.
 - No plan earns anything while **age ≤ 30 days**.
-- When a run calculates interest greater than zero for a deposit, the calculator **records the
-  as-of date in `lastInterestAppliedDate`**. It never reads that field back.
+- When the interest before rounding is positive, the calculator **records the as-of date in
+  `lastInterestAppliedDate`**. It never reads that field back.
 - **Unknown `planType` values earn nothing.**
 
-The test files shipped with the starters are placeholders: they construct a deposit and assert
-nothing about its balance.
+The calculator tests pin the tariff boundaries, rounding, date stamps and repeated updates with
+literal expected values.
 
 ## What you must build
 
@@ -125,8 +137,8 @@ Set up and use an AI harness or agent workflow throughout the exercise, and docu
 
 ## Assumptions
 
-Record your assumptions in `ASSUMPTIONS.md`. Some details are left out of this brief on purpose:
-for each one you notice, write a line or two — what was unclear, what you assumed, and why.
+Record your assumptions in [ASSUMPTIONS.md](ASSUMPTIONS.md). For each open point, explain what was
+unclear, what you assumed, and why.
 Assumptions belong only in `ASSUMPTIONS.md`.
 
 ## Submission

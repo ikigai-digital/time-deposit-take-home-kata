@@ -7,8 +7,8 @@ Take-home assignment: build a REST API and persistence around an existing intere
 
 Run from the repository root:
 
-- All tests: `mvn -f java/pom.xml test`
-- One class: `mvn -f java/pom.xml test -Dtest=TimeDepositCalculatorTest`
+- All tests: `./mvnw -f java/pom.xml test`
+- One class: `./mvnw -f java/pom.xml test -Dtest=TimeDepositCalculatorTest`
 
 ## Working agreements
 
