@@ -1,36 +1,54 @@
 package org.ikigaidigital;
 
+import org.ikigaidigital.domain.interest.BasicInterestPolicy;
+import org.ikigaidigital.domain.interest.InterestPolicy;
+import org.ikigaidigital.domain.interest.PremiumInterestPolicy;
+import org.ikigaidigital.domain.interest.StudentInterestPolicy;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 public class TimeDepositCalculator {
-    public void updateBalance(List<TimeDeposit> xs, LocalDate asOfDate) {
-        for (int i = 0; i < xs.size(); i++) {
-            double interest = 0;
-            long age = ChronoUnit.DAYS.between(xs.get(i).getOpenedDate(), asOfDate);
+    private final Map<String, InterestPolicy> policiesByPlanType;
 
-            if (age > 30) {
-                if (xs.get(i).getPlanType().equals("student")) {
-                    if (age < 366) {
-                        interest += xs.get(i).getBalance() * 0.03 / 12;
-                    }
-                } else if (xs.get(i).getPlanType().equals("premium")) {
-                    if (age > 45) {
-                        interest += xs.get(i).getBalance() * 0.05 / 12;
-                    }
-                } else if (xs.get(i).getPlanType().equals("basic")) {
-                    interest += xs.get(i).getBalance() * 0.01 / 12;
-                }
-            }
+    public TimeDepositCalculator() {
+        this(List.of(new BasicInterestPolicy(), new StudentInterestPolicy(), new PremiumInterestPolicy()));
+    }
 
-            double a2d = xs.get(i).getBalance() + (new BigDecimal(interest).setScale(2, RoundingMode.HALF_UP)).doubleValue();
-            xs.get(i).setBalance(a2d);
+    public TimeDepositCalculator(Collection<? extends InterestPolicy> policies) {
+        this.policiesByPlanType = policies.stream()
+            .collect(Collectors.toMap(InterestPolicy::planType, Function.identity()));
+    }
+
+    public void updateBalance(List<TimeDeposit> deposits, LocalDate asOfDate) {
+        for (TimeDeposit deposit : deposits) {
+            double interest = monthlyInterest(deposit, asOfDate);
+
+            deposit.setBalance(deposit.getBalance() + roundToCents(interest));
             if (interest > 0) {
-                xs.get(i).setLastInterestAppliedDate(asOfDate);
+                deposit.setLastInterestAppliedDate(asOfDate);
             }
         }
+    }
+
+    private double monthlyInterest(TimeDeposit deposit, LocalDate asOfDate) {
+        InterestPolicy policy = policiesByPlanType.get(deposit.getPlanType());
+        if (policy == null) {
+            return 0;
+        }
+        long ageInDays = ChronoUnit.DAYS.between(deposit.getOpenedDate(), asOfDate);
+        return policy.monthlyInterest(deposit.getBalance(), ageInDays);
+    }
+
+    // Rounds the exact binary value. BigDecimal.valueOf would change some results by a cent.
+    private static double roundToCents(double interest) {
+        return new BigDecimal(interest).setScale(2, RoundingMode.HALF_UP).doubleValue();
     }
 }
