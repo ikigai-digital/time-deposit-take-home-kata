@@ -13,3 +13,4 @@ paths:
   only for retrieval responses, as described in `ASSUMPTIONS.md`.
 - `lastInterestAppliedDate` is stamped when the unrounded interest is above zero, even if it rounds to 0.00.
 - Every call adds a month of interest, including repeat calls for the same date.
+- `TimeDeposit` is immutable: `updateBalance` returns new deposits in the input order.

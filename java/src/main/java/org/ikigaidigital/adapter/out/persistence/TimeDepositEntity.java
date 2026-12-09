@@ -6,7 +6,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
-import org.ikigaidigital.TimeDeposit;
+import org.ikigaidigital.domain.TimeDeposit;
 import org.ikigaidigital.application.TimeDepositDetails;
 
 import java.math.BigDecimal;
@@ -39,6 +39,10 @@ class TimeDepositEntity {
     protected TimeDepositEntity() {
     }
 
+    int id() {
+        return id;
+    }
+
     TimeDeposit toDomain() {
         return new TimeDeposit(id, planType, balance.doubleValue(), openedDate, lastInterestAppliedDate);
     }
@@ -49,7 +53,7 @@ class TimeDepositEntity {
     }
 
     void applyBalance(TimeDeposit deposit) {
-        balance = BigDecimal.valueOf(deposit.getBalance());
-        lastInterestAppliedDate = deposit.getLastInterestAppliedDate();
+        balance = BigDecimal.valueOf(deposit.balance());
+        lastInterestAppliedDate = deposit.lastInterestAppliedDate();
     }
 }

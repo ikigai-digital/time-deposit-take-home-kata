@@ -2,7 +2,7 @@ package org.ikigaidigital.adapter.out.persistence;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
-import org.ikigaidigital.TimeDeposit;
+import org.ikigaidigital.domain.TimeDeposit;
 import org.ikigaidigital.application.TimeDepositDetails;
 import org.ikigaidigital.application.port.out.LoadTimeDepositsPort;
 import org.ikigaidigital.application.port.out.UpdateTimeDepositsPort;
@@ -10,7 +10,10 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 @Repository
 public class JpaTimeDepositRepository implements LoadTimeDepositsPort, UpdateTimeDepositsPort {
@@ -33,18 +36,17 @@ public class JpaTimeDepositRepository implements LoadTimeDepositsPort, UpdateTim
 
     @Override
     @Transactional
-    public void updateAll(Consumer<List<TimeDeposit>> update) {
+    public void updateAll(UnaryOperator<List<TimeDeposit>> update) {
         List<TimeDepositEntity> entities = entityManager.createQuery("""
                         select deposit from TimeDepositEntity deposit order by deposit.id
                         """, TimeDepositEntity.class)
                 .setLockMode(LockModeType.PESSIMISTIC_WRITE)
                 .getResultList();
-        List<TimeDeposit> deposits = entities.stream().map(TimeDepositEntity::toDomain).toList();
+        Map<Integer, TimeDepositEntity> entitiesById = entities.stream()
+                .collect(Collectors.toMap(TimeDepositEntity::id, Function.identity()));
 
-        update.accept(deposits);
-
-        for (int i = 0; i < entities.size(); i++) {
-            entities.get(i).applyBalance(deposits.get(i));
+        for (TimeDeposit deposit : update.apply(entities.stream().map(TimeDepositEntity::toDomain).toList())) {
+            entitiesById.get(deposit.id()).applyBalance(deposit);
         }
     }
 }

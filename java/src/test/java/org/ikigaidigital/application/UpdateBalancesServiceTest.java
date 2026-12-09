@@ -1,13 +1,14 @@
 package org.ikigaidigital.application;
 
-import org.ikigaidigital.TimeDeposit;
-import org.ikigaidigital.TimeDepositCalculator;
+import org.ikigaidigital.domain.TimeDeposit;
+import org.ikigaidigital.domain.TimeDepositCalculator;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,10 +19,16 @@ class UpdateBalancesServiceTest {
     private static final Clock CLOCK =
         Clock.fixed(Instant.parse("2024-03-01T20:00:00Z"), ZoneId.of("Asia/Tokyo"));
 
-    private final TimeDeposit basic = new TimeDeposit(1, "basic", 1200.00, LocalDate.of(2024, 1, 1));
-    private final TimeDeposit premium = new TimeDeposit(2, "premium", 1200.00, LocalDate.of(2024, 1, 1));
-    private final UpdateBalancesService service = new UpdateBalancesService(
-        update -> update.accept(List.of(basic, premium)), new TimeDepositCalculator(), CLOCK);
+    private static final LocalDate OPENED = LocalDate.of(2024, 1, 1);
+
+    private final List<TimeDeposit> stored = new ArrayList<>(List.of(
+        new TimeDeposit(1, "basic", 1200.00, OPENED),
+        new TimeDeposit(2, "premium", 1200.00, OPENED)));
+    private final UpdateBalancesService service = new UpdateBalancesService(update -> {
+        var updated = update.apply(List.copyOf(stored));
+        stored.clear();
+        stored.addAll(updated);
+    }, new TimeDepositCalculator(), CLOCK);
 
     @Test
     void updatesAllDepositsAsOfTheGivenDate() {
@@ -29,19 +36,18 @@ class UpdateBalancesServiceTest {
 
         service.updateBalances(Optional.of(day45));
 
-        assertThat(basic.getBalance()).isEqualTo(1201.00);
-        assertThat(basic.getLastInterestAppliedDate()).isEqualTo(day45);
-        assertThat(premium.getBalance()).isEqualTo(1200.00);
-        assertThat(premium.getLastInterestAppliedDate()).isNull();
+        assertThat(stored).containsExactly(
+            new TimeDeposit(1, "basic", 1201.00, OPENED, day45),
+            new TimeDeposit(2, "premium", 1200.00, OPENED, null));
     }
 
     @Test
     void usesTodayInUtcWhenNoDateIsGiven() {
         service.updateBalances(Optional.empty());
 
-        assertThat(basic.getBalance()).isEqualTo(1201.00);
-        assertThat(basic.getLastInterestAppliedDate()).isEqualTo(LocalDate.of(2024, 3, 1));
-        assertThat(premium.getBalance()).isEqualTo(1205.00);
-        assertThat(premium.getLastInterestAppliedDate()).isEqualTo(LocalDate.of(2024, 3, 1));
+        var today = LocalDate.of(2024, 3, 1);
+        assertThat(stored).containsExactly(
+            new TimeDeposit(1, "basic", 1201.00, OPENED, today),
+            new TimeDeposit(2, "premium", 1205.00, OPENED, today));
     }
 }

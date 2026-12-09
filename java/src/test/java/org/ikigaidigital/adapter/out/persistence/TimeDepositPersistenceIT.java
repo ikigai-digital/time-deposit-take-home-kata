@@ -1,6 +1,6 @@
 package org.ikigaidigital.adapter.out.persistence;
 
-import org.ikigaidigital.TimeDepositCalculator;
+import org.ikigaidigital.domain.TimeDepositCalculator;
 import org.ikigaidigital.application.TimeDepositDetails;
 import org.ikigaidigital.application.WithdrawalDetails;
 import org.ikigaidigital.application.port.in.GetTimeDepositsUseCase;
@@ -117,7 +117,7 @@ class TimeDepositPersistenceIT {
                 var first = executor.submit(() -> updateTimeDeposits.updateAll(deposits -> {
                     firstHasRead.countDown();
                     await(firstMayFinish);
-                    new TimeDepositCalculator().updateBalance(deposits, asOfDate);
+                    return new TimeDepositCalculator().updateBalance(deposits, asOfDate);
                 }));
                 await(firstHasRead);
                 var second = executor.submit(() -> updateBalances.updateBalances(Optional.of(asOfDate)));
@@ -137,7 +137,6 @@ class TimeDepositPersistenceIT {
     @Test
     void storesNothingWhenAnUpdateFails() {
         assertThatThrownBy(() -> updateTimeDeposits.updateAll(deposits -> {
-            deposits.getFirst().setBalance(999.00);
             throw new IllegalStateException("update failed");
         })).hasMessageContaining("update failed");
 

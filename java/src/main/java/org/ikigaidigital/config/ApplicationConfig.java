@@ -1,6 +1,6 @@
 package org.ikigaidigital.config;
 
-import org.ikigaidigital.TimeDepositCalculator;
+import org.ikigaidigital.domain.TimeDepositCalculator;
 import org.ikigaidigital.application.GetTimeDepositsService;
 import org.ikigaidigital.application.UpdateBalancesService;
 import org.ikigaidigital.application.port.in.GetTimeDepositsUseCase;
