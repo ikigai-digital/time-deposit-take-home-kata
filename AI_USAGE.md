@@ -17,8 +17,10 @@ a separate reviewer for completed changes.
   for the actions it uses.
 - **Use cases (plan step 6):** added the ports and the retrieval and update use cases, connected the
   persistence adapter to them, and tested concurrent and failed updates on PostgreSQL.
+- **REST API and Swagger (plan step 7):** added the two endpoints with OpenAPI documentation and Swagger UI,
+  and end-to-end tests on PostgreSQL.
 
-Token counts come from the Claude Code session log, as of 2026-12-09 00:46 UTC.
+Token counts come from the Claude Code session log, as of 2026-12-09 09:16 UTC.
 
 | Scope | Requests | Input tokens | Cached input tokens (included in input) | Output tokens | Total tokens |
 |-------|---------:|-------------:|----------------------------------------:|--------------:|-------------:|
@@ -28,8 +30,9 @@ Token counts come from the Claude Code session log, as of 2026-12-09 00:46 UTC.
 | Interest policies (plan step 3) | 6 | 980,097 | 964,584 | 8,261 | 988,358 |
 | Dependabot | 5 | 875,881 | 867,772 | 3,507 | 879,388 |
 | CI workflow | 5 | 909,036 | 903,576 | 3,506 | 912,542 |
-| Use cases (plan step 6) | 10 | 2,149,809 | 2,113,077 | 18,913 | 2,168,722 |
-| **Claude Opus 5.5 total** | **57** | **8,623,546** | **8,455,869** | **63,355** | **8,686,901** |
+| Use cases (plan step 6) | 12 | 2,622,985 | 2,583,688 | 20,133 | 2,643,118 |
+| REST API and Swagger (plan step 7) | 5 | 1,292,385 | 1,073,315 | 11,780 | 1,304,165 |
+| **Claude Opus 5.5 total** | **64** | **10,389,107** | **9,999,795** | **76,355** | **10,465,462** |
 
 Cached input is mostly the same conversation context, read again on each model request.
 

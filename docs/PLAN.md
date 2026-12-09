@@ -58,7 +58,7 @@ Every step leaves the build green. Keep commits atomic.
   from the schema migration. Use Testcontainers to verify database round trips, including the
   `17.89` repeat-run case.
 - [x] **6. Use cases.** Implement retrieval and update behind ports. Test two concurrent updates.
-- [ ] **7. REST and Swagger.** Add the two endpoints. Test them end to end, with and without a date, and
+- [x] **7. REST and Swagger.** Add the two endpoints. Test them end to end, with and without a date, and
   check that the OpenAPI document has exactly two operations.
 - [ ] **8. Architecture test.** Use ArchUnit to check that the domain and the use cases do not depend on
   adapters, Spring MVC or JPA.
