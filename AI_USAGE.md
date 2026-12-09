@@ -15,8 +15,10 @@ a separate reviewer for completed changes.
 - **Dependabot:** added weekly update checks for Maven and Docker Compose.
 - **CI workflow:** added a GitHub Actions workflow that builds and tests the project, and Dependabot checks
   for the actions it uses.
+- **Use cases (plan step 6):** added the ports and the retrieval and update use cases, connected the
+  persistence adapter to them, and tested concurrent and failed updates on PostgreSQL.
 
-Token counts come from the Claude Code session log, as of 2026-12-09 00:21 UTC.
+Token counts come from the Claude Code session log, as of 2026-12-09 00:46 UTC.
 
 | Scope | Requests | Input tokens | Cached input tokens (included in input) | Output tokens | Total tokens |
 |-------|---------:|-------------:|----------------------------------------:|--------------:|-------------:|
@@ -25,8 +27,9 @@ Token counts come from the Claude Code session log, as of 2026-12-09 00:21 UTC.
 | Usage log upkeep | 7 | 1,038,451 | 1,029,765 | 5,683 | 1,044,134 |
 | Interest policies (plan step 3) | 6 | 980,097 | 964,584 | 8,261 | 988,358 |
 | Dependabot | 5 | 875,881 | 867,772 | 3,507 | 879,388 |
-| CI workflow | 3 | 541,404 | 537,537 | 2,727 | 544,131 |
-| **Claude Opus 5.5 total** | **45** | **6,106,105** | **5,976,753** | **43,663** | **6,149,768** |
+| CI workflow | 5 | 909,036 | 903,576 | 3,506 | 912,542 |
+| Use cases (plan step 6) | 10 | 2,149,809 | 2,113,077 | 18,913 | 2,168,722 |
+| **Claude Opus 5.5 total** | **57** | **8,623,546** | **8,455,869** | **63,355** | **8,686,901** |
 
 Cached input is mostly the same conversation context, read again on each model request.
 
@@ -49,18 +52,22 @@ OpenAI GPT-6.2 Sol (`gpt-6.2-sol`) worked as a single Codex agent to update the 
 implementation baseline. It reviewed the storage behaviour, documented assumptions, added the
 calculator regression tests and ran them with Maven. For step 4, it added the Spring Boot skeleton,
 the Maven Wrapper and PostgreSQL in Docker Compose, then verified the build and both startup paths.
+For step 5, it added the Flyway schema, demo data and JPA persistence, and ran the full verification
+suite against PostgreSQL started by Testcontainers. Claude Code worked on the application ports and
+use cases in parallel.
 
-Usage for the three completed project work turns in normalized units.
+Usage for the documented project work in normalized units.
 
 | Scope | Input units | Cached input units (included in input) | Output units | Total units |
 |-------|------------:|--------------------------------------:|-------------:|------------:|
 | Plan update | 173,336 | 151,616 | 1,067 | 174,404 |
 | Before implementation | 474,253 | 463,360 | 3,985 | 478,238 |
 | Application skeleton (plan step 4) | 1,214,356 | 1,198,208 | 3,914 | 1,218,270 |
-| **GPT-6.2 Sol total** | **1,861,946** | **1,813,184** | **8,966** | **1,870,912** |
+| Persistence through verification (plan step 5) | 1,068,675 | 1,052,800 | 6,371 | 1,075,046 |
+| **GPT-6.2 Sol total** | **2,930,621** | **2,865,984** | **15,338** | **2,945,959** |
 
 The final responses for the plan update, preparation and application skeleton used 96, 209 and 96
-output units, respectively. The total for the documented Codex work through step 4 was 1,990,741
+output units, respectively. The total for the documented Codex work through step 5 was 3,065,788
 units, including the initial review by GPT-6.1 Sol.
 
 ## Cost

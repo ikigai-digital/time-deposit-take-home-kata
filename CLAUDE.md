@@ -7,7 +7,8 @@ Take-home assignment: build a REST API and persistence around an existing intere
 
 Run from the repository root:
 
-- All tests: `./mvnw -f java/pom.xml test`
+- Unit tests: `./mvnw -f java/pom.xml test`
+- Unit and PostgreSQL integration tests (Docker required): `./mvnw -f java/pom.xml verify`
 - One class: `./mvnw -f java/pom.xml test -Dtest=TimeDepositCalculatorTest`
 
 ## Working agreements
