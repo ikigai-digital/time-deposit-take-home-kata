@@ -16,7 +16,7 @@ Testcontainers 2.0.5, ArchUnit.
 | Retrieve deposits | `GET /time-deposits` |
 | Update balances | `POST /time-deposits/balance-updates?asOfDate=2024-02-15`, returns `204`. It is a POST because every call adds interest, including repeat calls for the same date. |
 | As-of date | Optional. Resolve the default with an injected `Clock`. See [assumptions](../ASSUMPTIONS.md). |
-| Starter classes | The regression tests exercise `TimeDeposit` and `TimeDepositCalculator` through their original signatures. |
+| Starter classes | `TimeDeposit` is an immutable record in the domain package. `TimeDepositCalculator.updateBalance` returns the updated deposits instead of changing them in place, with the same results as the original calculator. |
 | Money | Keep the original `double` arithmetic and store balances as unconstrained PostgreSQL `NUMERIC`. See [assumptions](../ASSUMPTIONS.md). |
 | Read side | A separate `record` model that includes `withdrawals`. |
 | Concurrent updates | One transaction with `SELECT … FOR UPDATE`, so concurrent calls run one after another. |
@@ -26,9 +26,9 @@ Testcontainers 2.0.5, ArchUnit.
 
 ```text
 org.ikigaidigital
-├── TimeDeposit, TimeDepositCalculator    starter classes
 ├── TimeDepositApplication
-├── domain/interest                       InterestPolicy and the three plans
+├── domain                                TimeDeposit, TimeDepositCalculator
+│   └── interest                          InterestPolicy and the three plans
 ├── application                           ports and the two use cases
 ├── adapter/in/web                        controller, DTOs
 ├── adapter/out/persistence               JPA
@@ -60,8 +60,9 @@ Every step leaves the build green. Keep commits atomic.
 - [x] **6. Use cases.** Implement retrieval and update behind ports. Test two concurrent updates.
 - [x] **7. REST and Swagger.** Add the two endpoints. Test them end to end, with and without a date, and
   check that the OpenAPI document has exactly two operations.
-- [ ] **8. Architecture test.** Use ArchUnit to check that the domain and the use cases do not depend on
-  adapters, Spring MVC or JPA.
+- [x] **8. Architecture test.** Use ArchUnit to check that the domain and the use cases do not depend on
+  adapters, Spring MVC or JPA. Move `TimeDeposit` and the calculator into the domain package and make
+  `TimeDeposit` a record.
 - [ ] **9. Documentation and final check.** Describe in the README how to run the application and call the
   endpoints through Swagger. Complete `ASSUMPTIONS.md` and `AI_USAGE.md`. Run the `code-reviewer` agent
   and `/submission-check`.

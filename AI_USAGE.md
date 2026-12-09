@@ -19,8 +19,10 @@ a separate reviewer for completed changes.
   persistence adapter to them, and tested concurrent and failed updates on PostgreSQL.
 - **REST API and Swagger (plan step 7):** added the two endpoints with OpenAPI documentation and Swagger UI,
   and end-to-end tests on PostgreSQL.
+- **Domain model refactoring (plan step 8):** made `TimeDeposit` an immutable record, moved it and the
+  calculator into the domain package, and compared the results with the original calculator again.
 
-Token counts come from the Claude Code session log, as of 2026-12-09 09:16 UTC.
+Token counts come from the Claude Code session log, as of 2026-12-09 09:47 UTC.
 
 | Scope | Requests | Input tokens | Cached input tokens (included in input) | Output tokens | Total tokens |
 |-------|---------:|-------------:|----------------------------------------:|--------------:|-------------:|
@@ -31,8 +33,9 @@ Token counts come from the Claude Code session log, as of 2026-12-09 09:16 UTC.
 | Dependabot | 5 | 875,881 | 867,772 | 3,507 | 879,388 |
 | CI workflow | 5 | 909,036 | 903,576 | 3,506 | 912,542 |
 | Use cases (plan step 6) | 12 | 2,622,985 | 2,583,688 | 20,133 | 2,643,118 |
-| REST API and Swagger (plan step 7) | 5 | 1,292,385 | 1,073,315 | 11,780 | 1,304,165 |
-| **Claude Opus 5.5 total** | **64** | **10,389,107** | **9,999,795** | **76,355** | **10,465,462** |
+| REST API and Swagger (plan step 7) | 8 | 2,099,394 | 1,874,024 | 14,132 | 2,113,526 |
+| Domain model refactoring (plan step 8) | 10 | 2,851,827 | 2,820,541 | 16,848 | 2,868,675 |
+| **Claude Opus 5.5 total** | **77** | **14,047,943** | **13,621,045** | **95,555** | **14,143,498** |
 
 Cached input is mostly the same conversation context, read again on each model request.
 
@@ -58,6 +61,8 @@ the Maven Wrapper and PostgreSQL in Docker Compose, then verified the build and 
 For step 5, it added the Flyway schema, demo data and JPA persistence, and ran the full verification
 suite against PostgreSQL started by Testcontainers. Claude Code worked on the application ports and
 use cases in parallel.
+For step 8, Codex added ArchUnit rules for domain and application dependencies, ran the unit suite,
+and checked that the rules reject deliberate adapter, Spring MVC and JPA dependencies.
 
 Usage for the documented project work in normalized units.
 
@@ -67,10 +72,11 @@ Usage for the documented project work in normalized units.
 | Before implementation | 474,253 | 463,360 | 3,985 | 478,238 |
 | Application skeleton (plan step 4) | 1,214,356 | 1,198,208 | 3,914 | 1,218,270 |
 | Persistence through verification (plan step 5) | 1,068,675 | 1,052,800 | 6,371 | 1,075,046 |
-| **GPT-6.2 Sol total** | **2,930,621** | **2,865,984** | **15,338** | **2,945,959** |
+| Architecture checks through verification (plan step 8) | 828,383 | 737,088 | 2,077 | 830,460 |
+| **GPT-6.2 Sol total** | **3,759,004** | **3,603,072** | **17,415** | **3,776,419** |
 
 The final responses for the plan update, preparation and application skeleton used 96, 209 and 96
-output units, respectively. The total for the documented Codex work through step 5 was 3,065,788
+output units, respectively. The total for the documented Codex work through step 8 was 3,896,248
 units, including the initial review by GPT-6.1 Sol.
 
 ## Cost

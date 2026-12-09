@@ -1,4 +1,4 @@
-package org.ikigaidigital;
+package org.ikigaidigital.domain;
 
 import org.ikigaidigital.domain.interest.BasicInterestPolicy;
 import org.ikigaidigital.domain.interest.InterestPolicy;
@@ -27,24 +27,26 @@ public class TimeDepositCalculator {
             .collect(Collectors.toMap(InterestPolicy::planType, Function.identity()));
     }
 
-    public void updateBalance(List<TimeDeposit> deposits, LocalDate asOfDate) {
-        for (TimeDeposit deposit : deposits) {
-            double interest = monthlyInterest(deposit, asOfDate);
+    /** Returns the deposits, in the same order, with one month of interest applied as of {@code asOfDate}. */
+    public List<TimeDeposit> updateBalance(List<TimeDeposit> deposits, LocalDate asOfDate) {
+        return deposits.stream().map(deposit -> applyMonthlyInterest(deposit, asOfDate)).toList();
+    }
 
-            deposit.setBalance(deposit.getBalance() + roundToCents(interest));
-            if (interest > 0) {
-                deposit.setLastInterestAppliedDate(asOfDate);
-            }
-        }
+    private TimeDeposit applyMonthlyInterest(TimeDeposit deposit, LocalDate asOfDate) {
+        double interest = monthlyInterest(deposit, asOfDate);
+        LocalDate lastInterestAppliedDate = interest > 0 ? asOfDate : deposit.lastInterestAppliedDate();
+
+        return new TimeDeposit(deposit.id(), deposit.planType(), deposit.balance() + roundToCents(interest),
+            deposit.openedDate(), lastInterestAppliedDate);
     }
 
     private double monthlyInterest(TimeDeposit deposit, LocalDate asOfDate) {
-        InterestPolicy policy = policiesByPlanType.get(deposit.getPlanType());
+        InterestPolicy policy = policiesByPlanType.get(deposit.planType());
         if (policy == null) {
             return 0;
         }
-        long ageInDays = ChronoUnit.DAYS.between(deposit.getOpenedDate(), asOfDate);
-        return policy.monthlyInterest(deposit.getBalance(), ageInDays);
+        long ageInDays = ChronoUnit.DAYS.between(deposit.openedDate(), asOfDate);
+        return policy.monthlyInterest(deposit.balance(), ageInDays);
     }
 
     // Rounds the exact binary value. BigDecimal.valueOf would change some results by a cent.
